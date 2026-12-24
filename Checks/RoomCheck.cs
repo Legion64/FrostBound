@@ -6,10 +6,8 @@ using LiteNetLib.Utils;
 
 static class RoomCheck
 {
-    public static void Run(string dir, Action<bool,string> check)
+    public static void Run(Action<bool,string> check)
     {
-        FilesManager.s_DataDirectory=Path.GetFullPath("runtime/Mods/SkyModData");
-        FilesManager.SetSavesFolder(dir);
         using var s = new Server(new DataStr.ServerConfig{m_Seed=41,m_ServerName="RoomTest",m_GameMode="Sandbox"});
         s.StartServer(0,maxPlayers:RoomTransport.Capacity,loopbackMtu:RoomTransport.Mtu);
         check(s.m_Instance.LocalPort>0 && !s.m_Instance.IPv6Enabled,"local game endpoint");

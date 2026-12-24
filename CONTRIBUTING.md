@@ -19,6 +19,7 @@ Build 27218006 is the initial observation. Each other build gets one review issu
 Create a branch from the latest `main` and open a pull request. Use Conventional Commits for every non-merge commit and the PR title. The title becomes the squash commit subject. Keep the branch current. The repository owner can merge a PR after the required checks pass without a second reviewer.
 
 - Windows CI builds the mod, launcher and installers. It runs offline network, Steam, relay, upgrade, repair and uninstall checks.
+- Follow [BUILD.txt](BUILD.txt) to run the offline suite. The **Windows build and tests** summary lists each scenario and its duration. Download the JUnit XML from `FrostBound-Integration-Results` for failure details.
 - CodeQL scans C#, JavaScript, Python and GitHub Actions. Gitleaks checks secrets. Dependabot proposes NuGet and GitHub Actions updates in separate PRs.
 - The **Commit and changelog checks** workflow shows both Unreleased sections in the **Categorized changelog** job summary. Download the `changelog-draft` artifact or run `node .github/scripts/quality.mjs changelog` to generate `Output/CHANGELOG.md` locally with a full checkout and tags.
 
@@ -27,6 +28,12 @@ Use `mod`, `launcher` or `shared` scopes to explicitly route a bullet. Other sco
 The draft compares first-parent history against the nearest reachable product tag on that history (`frostbound-v*` for both products, with legacy `v*` and `setup-v*` tags supported). Before the first release, the root import is covered by the handwritten notes. Keep source tags aligned with published builds. Review draft entries before publication, especially reverts and related changes. Generation does not commit files, change versions, create tags or publish releases.
 
 Run `node --test .github/scripts/quality.test.mjs` and `node .github/scripts/quality.mjs check` locally with Node.js 22 or newer and an up-to-date `origin/main`.
+
+## Adding multiplayer tests
+
+Register a named scenario in `Checks/Program.cs`. Use `using var world = new TestWorld();` and connect virtual players as shown in `Checks/NetworkCheck.cs`. Wait for specific replies or server state with `world.Wait`. Use `AdvanceSeconds` to advance the server timeline. UDP delivery and timeouts use real time.
+
+Each scenario has a temporary save folder. Run scenarios serially because the server shares static file paths. The Steam suite simulates the Steam transport. Verify Unity hooks, visuals and live Steam routing in game.
 
 ## Preparing a requested release
 

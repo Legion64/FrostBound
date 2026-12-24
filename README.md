@@ -1,15 +1,99 @@
-# FrostBound
+<p align="center">
+  <img src="Packaging/FrostboundLogo.png" alt="FrostBound" width="620">
+</p>
 
-[Windows CI](https://github.com/Legion64/FrostBound/actions/workflows/windows.yml) · [CodeQL](https://github.com/Legion64/FrostBound/actions/workflows/codeql.yml) · [Changelog drafts](https://github.com/Legion64/FrostBound/actions/workflows/quality.yml?query=branch%3Amain)
+<p align="center">
+  <a href="https://github.com/Legion64/FrostBound/actions/workflows/windows.yml"><img src="https://github.com/Legion64/FrostBound/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows CI"></a>
+  <a href="https://github.com/Legion64/FrostBound/actions/workflows/codeql.yml"><img src="https://github.com/Legion64/FrostBound/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="Packaging/Release.md"><img src="https://img.shields.io/badge/The_Long_Dark-2.61-39758f?logo=steam&logoColor=white" alt="The Long Dark 2.61 on Steam"></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/Windows-x64-39758f" alt="Windows x64"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-377662" alt="MIT license"></a>
+</p>
 
-Play Survival mode with friends in The Long Dark 2.61 on Steam for Windows x64. Host a world on your PC, create a public or password-protected lobby, and use the player list and chat to find each other.
+<h2 align="center">Survive Great Bear Island together.</h2>
 
-**Mod and launcher 0.1.0-alpha.1** · [Mod notes](Packaging/Release.md) · [Launcher notes](Packaging/LauncherRelease.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+<p align="center">
+  FrostBound brings co-op to Survival mode in <em>The Long Dark</em>.<br>
+  Host a world on your PC and invite up to seven friends to share the long winter.
+</p>
 
-Build the mod and launcher locally in Windows PowerShell 5.1 with the .NET 10 SDK and Inno Setup. The launcher checks for published alpha builds independently of Steam Relay readiness. Until the first alpha is published, install the full local EXE manually.
+<p align="center">
+  <a href="#installation"><strong>Installation</strong></a> ·
+  <a href="#host-or-join-a-world">Host or join</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="https://github.com/Legion64/FrostBound/releases">Releases</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+## Life on Great Bear
+
+- **Pick up where you left off.** Start a new world or load an existing save. The host keeps the save between sessions.
+- **Choose your crew.** Open a public Steam lobby or set a password for friends. Everyone connects through Steam without port forwarding or a separate server.
+- **Find each other in the snow.** Check who’s online, agree on a meeting spot in chat, or teleport to a teammate when you spawn far apart.
+
+## Installation
+
+> [!IMPORTANT]
+> **Early alpha · 0.1.0-alpha.1** — Testing with two Steam accounts is still pending. Back up your saves before playing and use the same build on every PC.
+
+You’ll need **The Long Dark 2.61** on **Steam for Windows x64**. The first alpha installer hasn’t been published on [GitHub Releases](https://github.com/Legion64/FrostBound/releases) yet. For now, build the full installer once for your group.
+
+1. Download the [source ZIP](https://github.com/Legion64/FrostBound/archive/refs/heads/main.zip) and extract it, or clone this repository.
+2. Install the .NET 10 SDK. Open Windows PowerShell 5.1 in the folder containing `BUILD.txt` and run
+   ```powershell
+   ./Packaging/Build.ps1
+   ```
+3. Open `Output` and find `FrostBound-0.1.0-alpha.1-Full-Windows-x64.exe`. It includes MelonLoader, the mod and its dependencies. The installer is unsigned.
+4. On each PC, close the game, run the same installer and select `tld.exe`. To find it in Steam, right-click **The Long Dark → Manage → Browse local files**.
+5. Start the game with Steam running and open **Survival → FrostBound**.
+
+<details>
+<summary>Upgrading from SkyCoop or an older build?</summary>
+
+If you’re coming from a version older than 1.0.7, save outdoors before upgrading. The full installer backs up replaced files and legacy SkyCoop DLLs under `FrostBound-Backups`. Keep a separate backup of your game saves.
+
+</details>
+
+## Host or join a world
+
+| Hosting | Joining |
+| --- | --- |
+| Choose **Host** and select **Public** or **Password protected**. | Choose **Join** and browse the list or enter a room code. |
+| Create or load a world, then share the room code with friends. | Enter the password if prompted. A room code won’t bypass it. |
+
+Even protected lobbies show the world name, room code, access mode and player count publicly. Use a unique password. Lobby members can see each other’s Steam identities.
+
+**Connection trouble?** Check that everyone is running the same build. Finding a lobby uses Steam Matchmaking, while remote play and optional voice require Steam Datagram Relay. If Steam can’t verify a relay path, the connection closes. Press **Insert** to inspect room and relay details.
+
+## Controls
+
+| Key or command | Action |
+| --- | --- |
+| <kbd>Tab</kbd> | Show or hide the player list when chat is closed |
+| <kbd>Insert</kbd> | Show or hide room and connection details |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Open chat or send a message / cancel |
+| `TP player name` | Teleport to the named player in chat |
+| <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Tab</kbd> | Select a suggested player name / complete it |
+
+## Development
+
+[Build guide](BUILD.txt) · [Contributing](CONTRIBUTING.md) · [Mod notes](Packaging/Release.md) · [Launcher notes](Packaging/LauncherRelease.md) · [Changelog drafts](https://github.com/Legion64/FrostBound/actions/workflows/quality.yml?query=branch%3Amain)
+
+<details>
+<summary>Build the client, server and launcher</summary>
+
+For a code-only build, run these commands from the repository root with the .NET 10 SDK installed.
 
 ```powershell
-./Packaging/Build.ps1
+dotnet restore FrostBoundClient
+dotnet build FrostBoundClient -c Release --no-restore
+```
+
+The client and server DLLs appear in `Output/Release`. The host runs `FrostBoundServer.dll` locally over LiteNetLib loopback sockets. The Steam transport disables ICE on both ends of the connection.
+
+To build and test the launcher, install Inno Setup and run the full installer build from [Installation](#installation) first. Then run these commands in Windows PowerShell 5.1.
+
+```powershell
 ./Packaging/BuildLauncherSetup.ps1
 ./Packaging/TestLauncher.ps1 -Local
 ./Packaging/TestRelayCheck.ps1
@@ -17,59 +101,17 @@ Build the mod and launcher locally in Windows PowerShell 5.1 with the .NET 10 SD
 ./Packaging/TestModRemoval.ps1
 ```
 
-For an approved release, use separate GitHub prereleases for the mod (`vX.Y.Z-alpha.N`) and launcher (`setup-vX.Y.Z-alpha.N`). The public repository is [FrostBound-Releases](https://github.com/Legion64/FrostBound-Releases/releases). Mirror a verified mod prerelease with `./Packaging/PublishPublic.ps1 -Tag <mod-tag>`. Attach `FrostBound-Setup.exe` to the launcher prerelease with the launcher notes. Keep both off the stable channel.
+</details>
 
-## Original project and credits
+<details>
+<summary>Work with Unity assets</summary>
 
-FrostBound is an independent fork of [SkyCoop (Sky Co-op Reborn)](https://github.com/Filigrani/SkyCoop), created by **Filigrani and REDcat**. The original developers and contributors built the multiplayer foundation, client, server, and Unity project. We thank them for making their work available.
+Open [SkyCoopBundles](SkyCoopBundles) in Unity Hub with Unity 6000.0.60f1. Unity Package Manager resolves the Git dependencies in the [manifest](SkyCoopBundles/Packages/manifest.json) on first launch. Keep upstream asset identifiers and save keys for compatibility. Export changes to [ModAssets/Mods](ModAssets/Mods) and keep the English localization tables in sync with the packaged component.
 
-This fork is based on [SkyCoop revision d141b5e](https://github.com/Filigrani/SkyCoop/tree/d141b5eb59c276231cf953429e85582a6fbdf5e0). FrostBound adds room matchmaking, teleportation, a player list, chat improvements, and a full Windows installer.
+</details>
+
+## Credits
+
+FrostBound is an independent fork of [SkyCoop (Sky Co-op Reborn)](https://github.com/Filigrani/SkyCoop) by **Filigrani and REDcat**, based on [revision d141b5e](https://github.com/Filigrani/SkyCoop/tree/d141b5eb59c276231cf953429e85582a6fbdf5e0). Thank you to the original developers and contributors for the multiplayer foundation, client, server and Unity project.
 
 Copyright (c) 2021 Filigrani · [MIT license](LICENSE) · [Installer credits](Packaging/Credits.txt)
-
-## Getting started
-
-1. Close the game and back up your saves. Run the full installer and select `tld.exe` in your Steam game folder. Everyone should use the same release.
-2. Open Survival > FrostBound > Host. Choose Public or Password protected, then create or load a world. Both choices list your world name. Each lobby holds eight players including the host.
-3. Choose Join to browse Steam lobbies, refresh the list or enter a code. A code never bypasses the password. Use a unique lobby password.
-
-The 0.1.0-alpha.1 build requires Steam and matching clients. Steam Matchmaking handles discovery. Remote gameplay and optional voice require Steam Datagram Relay. If Steam cannot verify a relay path, the connection closes. Two-account testing is pending. The public download may still contain an older build.
-
-| Control | Action |
-| --- | --- |
-| Enter / Esc | Open chat or send a message / cancel |
-| TP player name | Teleport to another player |
-| Up / Down / Tab | Select and complete a player name |
-| Tab | Toggle the player list when chat is closed |
-| Insert | Toggle room and connection details |
-
-## Build and test
-
-Install the .NET 10 SDK. From the repository root, run the following commands in Windows PowerShell.
-
-```powershell
-dotnet restore FrostBoundClient
-dotnet build FrostBoundClient -c Release --no-restore
-```
-
-The client and server DLLs appear in `Output/Release`. See [BUILD.txt](BUILD.txt) for dependencies, installation checks, and loopback tests.
-
-## Windows releases
-
-Run `./Packaging/Build.ps1` in Windows PowerShell to create the full installer. It combines the new DLLs and [mod assets](ModAssets/Mods) with MelonLoader 0.7.3, dependencies, and licenses from the original 1.0.2 runtime. The script tests clean installation, backups, migration from SkyCoop, and file integrity. It excludes private room credentials.
-
-Only prepare versions on explicit request. Encode `X.Y.Z-alpha.N` as `X.Y.Z.N` for numeric Windows fields and retain the full string in product metadata. GitHub Actions builds and tests a full EXE for each tag and publishes it as a prerelease. A manual workflow run creates a downloadable artifact without publishing a release.
-
-## Unity assets
-
-Open [SkyCoopBundles](SkyCoopBundles) in Unity Hub with Unity 6000.0.60f1. Unity Package Manager resolves the Git dependencies in the [manifest](SkyCoopBundles/Packages/manifest.json) on first launch. The project retains upstream asset identifiers and save keys for compatibility. Changes in Unity do not automatically update the packaged files in `ModAssets/Mods`. Keep the English localization tables in sync with the packaged component.
-
-## FrostBound
-
-The host keeps the world and saves. FrostBoundServer.dll runs locally. LiteNetLib uses loopback sockets, and the Steam transport disables ICE before creating both ends of each connection. This build has no separate lobby server or port forwarding requirement.
-
-Steam lobby members can see Steam identities. The lobby name, code, access mode and player count are public. The host checks the password before forwarding gameplay.
-
-## Contributions
-
-Use English for code comments, documentation, filenames, user interface text, and release notes. Preserve upstream credits and license notices.

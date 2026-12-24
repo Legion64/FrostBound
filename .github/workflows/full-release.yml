@@ -14,8 +14,8 @@ jobs:
     needs: secrets-check
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
       - name: Build and verify clean installation and upgrade
@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Steam room simulation failed" }
       - name: Save full EXE for manual builds
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: FrostBound-Full-Windows-x64
           path: Output/FrostBound-*-Full-Windows-x64.exe

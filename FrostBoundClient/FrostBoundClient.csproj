@@ -33,7 +33,7 @@
 	<!--This is the of packages that the mod references.-->
 	<ItemGroup>
 		<!--This package contains almost everything a person could possibly need to reference while modding.-->
-		<PackageReference Include="LiteNetLib" Version="2.1.4" />
+		<PackageReference Include="LiteNetLib" Version="2.1.6" />
 		<PackageReference Include="OpenVoiceSharp" Version="1.0.3" />
 		<PackageReference Include="REDcat.Modding.TLD.Il2CppAssemblies" Version="2.61.0" />
 		<!--The package version here in this template may be outdated and need to be updated. Visual Studio can update package versions automatically.-->

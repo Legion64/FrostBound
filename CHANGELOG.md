@@ -4,6 +4,7 @@
 
 ### Maintenance
 
+- Update LiteNetLib to 2.1.6 in the client, server and Windows installer.
 - Automate Windows tests, security scans, commit checks and changelog drafts.
 
 ### Features
@@ -13,6 +14,7 @@
 
 ### Fixes
 
+- Stop packaging if the bundled network library differs from the client or server dependency.
 - Avoid screenshot conflicts and remove the obsolete Relay Probe during installation.
 
 ### Security

@@ -1,0 +1,54 @@
+name: Windows CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Windows build and tests
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build mod and test installation and upgrade
+        shell: powershell
+        run: ./Packaging/Build.ps1
+      - name: Run game, loopback, Steam and relay checks
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Expand-Archive Packaging/Runtime.zip runtime
+          Copy-Item ModAssets/Mods/* runtime/Mods -Recurse
+          Copy-Item Output/Release/FrostBound*.dll runtime/Mods
+          dotnet build Checks
+          ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Debug/net6.0/Checks.dll
+          ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Debug/net6.0/Checks.dll steam
+          dotnet run --project RelayProbe/Tests
+      - name: Build launcher and test local install, repair, update and removal
+        shell: powershell
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+          ./Packaging/BuildLauncherSetup.ps1 -Compiler $compiler
+          # Isolate assemblies loaded by the .NET Framework tests.
+          foreach ($test in 'TestLauncher','TestLauncherUpdate','TestRelayCheck','TestModRemoval') {
+            $options = @()
+            if ($test -eq 'TestLauncher') { $options = @('-Local') }
+            if ($test -eq 'TestLauncherUpdate') { $options = @('-Compiler', $compiler) }
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "./Packaging/$test.ps1" @options
+            if ($LASTEXITCODE) { throw "$test failed" }
+          }

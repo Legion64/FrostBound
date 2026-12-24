@@ -8,6 +8,12 @@ Keep versions unchanged. Add a concise bullet to [the changelog](CHANGELOG.md) u
 
 Use Features, Fixes, Improvements, Performance, Breaking Changes, Removed, Security and Maintenance as applicable. Include migration steps for incompatible changes.
 
+## Steam update alerts
+
+On the default branch, **Watch The Long Dark updates** checks the public Steam branch twice an hour via SteamCMD API. Run it manually from Actions to check sooner. Enable GitHub Issues and allow the workflow to write issues. Set the STEAM_DISCORD_WEBHOOK Actions secret to a Discord channel webhook. Select test_discord on manual dispatch to send a test without creating an issue. Keep the bot delivery comment so the watcher can distinguish delivered alerts from failed attempts.
+
+Build 27218006 is the initial observation. Each other build gets one review issue. Keep the hidden first line of the issue body when editing so closed reviews stay deduplicated. API failures fail the job. The watcher never changes player access, versions or releases.
+
 ## Pull requests and automated checks
 
 Create a branch from the latest `main` and open a pull request. Use Conventional Commits for every non-merge commit and the PR title. The title becomes the squash commit subject. Keep the branch current. The repository owner can merge a PR after the required checks pass without a second reviewer.

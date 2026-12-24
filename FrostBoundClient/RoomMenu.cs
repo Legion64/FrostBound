@@ -137,6 +137,7 @@ internal static class RoomMenu
             }
         }
         if (room == null) return;
+        if (room.IsHost && room.Online) SteamRoom.DispatchHostEvents();
         if (waiting)
         {
             bool host = room.IsHost;

@@ -1,23 +1,12 @@
-### 🎒 Two ways to run FrostBound
+## Mod · 0.1.0-alpha.1 → 0.1.1-alpha.1
 
-- Both the installed and portable launchers now include the full mod, MelonLoader and all required mod dependencies.
-- Installation and repair work offline. Updates preserve the selected launcher edition and verify downloads with SHA-256.
-- **Migration** — The earlier split packages used the same version number, so they cannot detect this replacement automatically.
+### Fixes
 
-### ❄️ Survival co-op
+- Hosts now process incoming Steam connection requests on the game thread. This fixes a case where guests joined the lobby but timed out with Steam Relay error 5003.
+- Both sides now allow up to 30 seconds for the initial Steam Relay connection.
 
-- Host a Survival world for up to eight players. Browse public and password-protected Steam lobbies or join with a room code.
-- Use Steam Datagram Relay, optional voice chat and Steam Rich Presence.
-- See players with **Tab** and check room and relay details with **Insert**.
+## Launcher · 0.1.0-alpha.1 → 0.1.1-alpha.1
 
-### 🔐 Security and compatibility
+### Maintenance
 
-- Each session uses a unique connection key shared only with admitted players.
-- The new Steam room protocol requires matching mod builds. Older clients cannot join.
-- Updated LiteNetLib to 2.1.6 across the client and server.
-
-### 🛠️ Fixes
-
-- Room details no longer trigger an F8 screenshot.
-- Upgrades back up replaced files and remove the obsolete Relay Probe.
-- Offline removal preserves saves, settings and shared dependencies.
+- The installed and portable launchers both include the updated mod.

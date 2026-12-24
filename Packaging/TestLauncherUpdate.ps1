@@ -1,7 +1,7 @@
 param([string]$Compiler = "$PSScriptRoot\..\stage\inno673\tools\ISCC.exe")
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
-[void][Reflection.Assembly]::LoadFile("$pwd\Output\FrostBound-Launcher.exe")
+[void][Reflection.Assembly]::LoadFile("$pwd\Output\installed\FrostBound-Launcher.exe")
 $data = [IO.File]::ReadAllBytes("$pwd\Output\FrostBound-Setup.exe")
 $digest = (Get-FileHash Output/FrostBound-Setup.exe).Hash.ToLowerInvariant()
 $asset = @{ name='FrostBound-Setup.exe'; size=$data.Length; digest="sha256:$digest" }
@@ -39,7 +39,8 @@ $script = $script -replace '(?ms)^AppId=.*?^AppName=', "AppId=Test-$([guid]::New
 $script = $script -replace '(?m)^DefaultDirName=.*', "DefaultDirName={src}\..\app`r`nUninstallable=no`r`nUsePreviousAppDir=no"
 $script = $script -replace '(?ms)^\[Icons\].*?^\[Run\]', '[Run]'
 Set-Content "$test\Packaging\LauncherSetup.iss" $script -Encoding UTF8
-Add-Type -OutputAssembly "$test\Output\FrostBound-Launcher.exe" -OutputType WindowsApplication -TypeDefinition @'
+$null = New-Item -ItemType Directory -Path "$test\Output\installed"
+Add-Type -OutputAssembly "$test\Output\installed\FrostBound-Launcher.exe" -OutputType WindowsApplication -TypeDefinition @'
 [assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
 class Marker {
     static void Main() {

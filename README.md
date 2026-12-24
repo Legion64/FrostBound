@@ -36,7 +36,12 @@
 > [!IMPORTANT]
 > **Early alpha · 0.1.0-alpha.1** — Testing with two Steam accounts is still pending. Back up your saves before playing and use the same build on every PC.
 
-You’ll need **The Long Dark 2.61** on **Steam for Windows x64**. The first alpha installer hasn’t been published on [GitHub Releases](https://github.com/Legion64/FrostBound/releases) yet. For now, build the full installer once for your group.
+You’ll need **The Long Dark 2.61** on **Steam for Windows x64**. Check [GitHub Releases](https://github.com/Legion64/FrostBound/releases) for the launcher. Both editions require .NET Framework 4.8 or later.
+
+- **FrostBound-Setup.exe** installs the launcher for your Windows account and adds a Start menu shortcut.
+- **FrostBound-Launcher.exe** runs directly. Updates save a new EXE without installing the launcher.
+
+Both editions remember the game folder for your Windows account. Once the mod alpha is published, select `tld.exe` in the launcher and choose **Install**. Until then, build the full installer once for your group.
 
 1. Download the [source ZIP](https://github.com/Legion64/FrostBound/archive/refs/heads/main.zip) and extract it, or clone this repository.
 2. Install the .NET 10 SDK. Open Windows PowerShell 5.1 in the folder containing `BUILD.txt` and run

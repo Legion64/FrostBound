@@ -3,6 +3,18 @@ $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
 [void][Reflection.Assembly]::LoadFile("$pwd\Output\FrostBound-Launcher.exe")
 if ($Local) {
+    if ([Release]::LauncherUpdate('[]') -or [Release]::SelectAlpha('[]',$false)) { throw 'Empty feed returned an update' }
+    $portable = Get-Item Output/FrostBound-Launcher.exe
+    $binary = [IO.File]::ReadAllBytes($portable.FullName)
+    $package = @{ name=$portable.Name; size=$binary.Length; digest="sha256:$((Get-FileHash $portable.FullName).Hash.ToLowerInvariant())" }
+    $setup = $package.Clone()
+    $setup.name = 'FrostBound-Setup.exe'
+    $feed = @(@{ tag_name='setup-v0.99.0-alpha.1'; prerelease=$true; assets=@($package,$setup) })
+    $update = [Release]::LauncherUpdate((ConvertTo-Json -InputObject $feed -Depth 5))
+    if ($update.Package.name -cne $portable.Name) { throw 'Portable update selected the wrong file' }
+    $update.Verify($binary)
+    $feed[0].assets = @($setup)
+    try { [Release]::LauncherUpdate((ConvertTo-Json -InputObject $feed -Depth 5)); throw 'Portable accepted setup' } catch [IO.InvalidDataException] {}
     $version = (Get-Item Output/Release/FrostBoundClient.dll).VersionInfo.ProductVersion
     $file = Get-Item "Output/FrostBound-$version-Full-Windows-x64.exe"
     $data = [IO.File]::ReadAllBytes($file.FullName)
@@ -31,6 +43,7 @@ $form = [Activator]::CreateInstance($type,$true)
 try {
     $flags = [Reflection.BindingFlags]'NonPublic,Instance'
     $type.GetField('root',$flags).SetValue($form,$test)
+    $type.GetField('checkedMod',$flags).SetValue($form,$true)
     $type.GetField('latest',$flags).SetValue($form,$release)
     $render = $type.GetMethod('Render',$flags)
     $button = $type.GetField('install',$flags).GetValue($form)

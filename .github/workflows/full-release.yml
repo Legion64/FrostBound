@@ -47,4 +47,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $installer = (Get-Item Output/FrostBound-*-Full-Windows-x64.exe).FullName
-          gh release create "$env:GITHUB_REF_NAME" "$installer" --prerelease --latest=false --verify-tag --title "FrostBound $env:GITHUB_REF_NAME | Full installer" --notes-file Packaging/Release.md
+          gh release create "$env:GITHUB_REF_NAME" "$installer" --prerelease --latest=false --verify-tag --title "FrostBound Mod $env:GITHUB_REF_NAME" --notes-file Packaging/Release.md

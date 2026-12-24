@@ -4,7 +4,7 @@
 
 ### Improvements
 
-- Simplify GitHub release titles and group changes by category.
+- Bundle the mod with both Windows launchers in a single GitHub release.
 
 ### Maintenance
 
@@ -43,10 +43,10 @@
 ### Features
 
 - Choose between the Windows setup and a standalone launcher EXE that stays portable when updated.
-- Check Steam Relay status and manage independent mod and launcher updates.
+- Check Steam Relay status and install or repair the bundled mod offline.
 - Back up files and preserve shared dependencies during offline removal.
 
 ### Fixes
 
 - Compare alpha builds numerically and exclude legacy stable packages.
-- Check and download both products from Legion64/FrostBound and distinguish an empty release list from a connection failure.
+- Check Legion64/FrostBound for the matching combined Windows package and verify its SHA-256 digest.

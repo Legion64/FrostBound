@@ -36,21 +36,14 @@
 > [!IMPORTANT]
 > **Early alpha · 0.1.0-alpha.1** — Testing with two Steam accounts is still pending. Back up your saves before playing and use the same build on every PC.
 
-You’ll need **The Long Dark 2.61** on **Steam for Windows x64**. Check [GitHub Releases](https://github.com/Legion64/FrostBound/releases) for the launcher. Both editions require .NET Framework 4.8 or later.
+For **The Long Dark 2.61** on **Steam for Windows x64**, choose **one** download. Both include the complete mod and require .NET Framework 4.8 or later.
 
-- **FrostBound-Setup.exe** installs the launcher for your Windows account and adds a Start menu shortcut.
-- **FrostBound-Launcher.exe** runs directly. Updates save a new EXE without installing the launcher.
+- [**FrostBound-Setup.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.1.0-alpha.1/FrostBound-Setup.exe) installs the launcher and adds a Start menu shortcut.
+- [**FrostBound-Launcher.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.1.0-alpha.1/FrostBound-Launcher.exe) runs directly. Portable updates save a new EXE.
 
-Both editions remember the game folder for your Windows account. Once the mod alpha is published, select `tld.exe` in the launcher and choose **Install**. Until then, build the full installer once for your group.
+Close the game, open the launcher, select `tld.exe` if prompted and choose **Install**. Start the game with Steam running and open **Survival → FrostBound**. Installation and repair work offline. Both downloads are unsigned.
 
-1. Download the [source ZIP](https://github.com/Legion64/FrostBound/archive/refs/heads/main.zip) and extract it, or clone this repository.
-2. Install the .NET 10 SDK. Open Windows PowerShell 5.1 in the folder containing `BUILD.txt` and run
-   ```powershell
-   ./Packaging/Build.ps1
-   ```
-3. Open `Output` and find `FrostBound-0.1.0-alpha.1-Full-Windows-x64.exe`. It includes MelonLoader, the mod and its dependencies. The installer is unsigned.
-4. On each PC, close the game, run the same installer and select `tld.exe`. To find it in Steam, right-click **The Long Dark → Manage → Browse local files**.
-5. Start the game with Steam running and open **Survival → FrostBound**.
+If you downloaded the earlier split release, download one of these files again. The version number stayed the same.
 
 <details>
 <summary>Upgrading from SkyCoop or an older build?</summary>
@@ -82,7 +75,7 @@ Even protected lobbies show the world name, room code, access mode and player co
 
 ## Development
 
-[Build guide](BUILD.txt) · [Contributing](CONTRIBUTING.md) · [Mod notes](Packaging/Release.md) · [Launcher notes](Packaging/LauncherRelease.md) · [Changelog drafts](https://github.com/Legion64/FrostBound/actions/workflows/quality.yml?query=branch%3Amain)
+[Build guide](BUILD.txt) · [Contributing](CONTRIBUTING.md) · [Release notes](Packaging/Release.md) · [Changelog drafts](https://github.com/Legion64/FrostBound/actions/workflows/quality.yml?query=branch%3Amain)
 
 <details>
 <summary>Build the client, server and launcher</summary>
@@ -96,9 +89,10 @@ dotnet build FrostBoundClient -c Release --no-restore
 
 The client and server DLLs appear in `Output/Release`. The host runs `FrostBoundServer.dll` locally over LiteNetLib loopback sockets. The Steam transport disables ICE on both ends of the connection.
 
-To build and test the launcher, install Inno Setup and run the full installer build from [Installation](#installation) first. Then run these commands in Windows PowerShell 5.1.
+Install Inno Setup and run these commands in Windows PowerShell 5.1. The first step builds the internal mod package for both launchers.
 
 ```powershell
+./Packaging/Build.ps1
 ./Packaging/BuildLauncherSetup.ps1
 ./Packaging/TestLauncher.ps1 -Local
 ./Packaging/TestRelayCheck.ps1

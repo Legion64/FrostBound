@@ -2,6 +2,8 @@
 
 ## Mod — Unreleased
 
+## Mod — [0.1.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.0-alpha.1) — 2026-12-24
+
 ### Improvements
 
 - Bundle the mod with both Windows launchers in a single GitHub release.
@@ -33,6 +35,8 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+## Launcher — [0.1.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.0-alpha.1) — 2026-12-24
 
 ### Maintenance
 

@@ -2,6 +2,10 @@
 
 ## Mod — Unreleased
 
+### Maintenance
+
+- Run offline multiplayer tests in Windows CI for contested pickups, reconnections, shared sleep and packet loss.
+
 ## Mod — [0.1.1-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.1-alpha.1) — 2026-12-24
 
 ### Fixes

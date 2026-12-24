@@ -1,95 +1,110 @@
-using LiteNetLib;
-using LiteNetLib.Utils;
-using System.Net;
-using System.Numerics;
 using FrostBoundServer;
+using System.Numerics;
+using static FrostBoundServer.DataStr;
+using static Assertions;
 
 static class NetworkCheck
 {
-    public static void Run(Server s, DataStr.SceneData map, Action<bool,string> check)
+    public static void ConcurrentPickup()
     {
-        // Loopback only. Do not start the mod's NAT helper or bind to LAN.
-        s.m_PlayersData.InitilizePlayers(2);
-        s.m_Listener.ConnectionRequestEvent += req=>req.AcceptIfKey(s.SessionKey);
-        s.m_Listener.NetworkReceiveEvent += (peer,r,c,d)=>{s.ExecutePacketEvent(r.GetInt(),peer,r); r.Recycle();};
-        var listener=new EventBasedNetListener();
-        var client=new NetManager(listener);
-        string received=null, error=null, destination=null;
-        int roster=0;
-        Vector3 location=Vector3.Zero;
-        var other=new NetManager(new EventBasedNetListener());
-        listener.NetworkReceiveEvent += (peer,r,c,d)=>{
-            var type=(Packet.Type)r.GetInt();
-            if(type==Packet.Type.Roster)
-            {
-                roster=r.GetInt();
-                for(int i=0;i<roster;i++)
-                {
-                    r.GetInt(); r.GetString(); r.GetString(); r.GetInt();
-                }
-                check(r.AvailableBytes==roster*sizeof(int),"one ping per Tab roster row");
-                for(int i=0;i<roster;i++) check(r.GetInt()>=0,"nonnegative round-trip milliseconds");
-            }
-            if(type==Packet.Type.Teleport) { r.GetString(); destination=r.GetString(); location=r.GetVector3(); }
-            if(type==Packet.Type.ClientChatMessage && r.GetInt()==-1) error=r.GetString();
-            if (type==Packet.Type.ClientPickUpGear && r.GetBool())
-            {
-                string name=r.GetString();
-                r.GetString();r.GetBool();r.GetFloat();r.GetString();r.GetFloat();r.GetInt();
-                string guid=r.GetString(); received=r.GetString();
-                check(name=="GEAR_Cloth" && map.m_Gears.ContainsKey(guid) && !string.IsNullOrEmpty(received),"packet layout and retained item");
-            }
-            r.Recycle();
-        };
-        void Pump(Func<bool> done){
-            for(int i=0; i<1000 && !done(); i++){s.m_Instance.PollEvents(); client.PollEvents(); Thread.Sleep(3);}
-            if(!done()) throw new Exception("loopback timeout");
-        }
-        try
+        using var world = new TestWorld();
+        var first = world.Connect("First");
+        var second = world.Connect("Second");
+        var guid = world.Spawn("GEAR_Cloth", Vector3.Zero);
+        var untouched = world.Spawn("GEAR_Cloth", Vector3.One);
+        first.RequestPickup(guid);
+        second.RequestPickup(guid);
+        world.Wait(() => first.PickupReplies == 1 && second.PickupReplies == 1, "competing offers");
+        Check((first.Token == null) != (second.Token == null), "exactly one pickup offer");
+        var winner = first.Token != null ? first : second;
+        var loser = winner == first ? second : first;
+        Check(winner.Guid == guid && winner.Gear == "GEAR_Cloth" && world.Map.m_Gears.ContainsKey(guid),
+            "packet layout and retained item");
+        loser.Confirm(winner.Token);
+        // A response on the same ordered channel proves the invalid confirmation was processed.
+        loser.Send(Packet.Type.Roster);
+        world.Wait(() => loser.Roster == 2, "confirmation barrier");
+        Check(world.Map.m_Gears.ContainsKey(guid), "another player cannot confirm");
+        winner.Confirm(winner.Token);
+        world.Wait(() => !world.Map.m_Gears.ContainsKey(guid), "pickup confirmation");
+        Check(world.Server.SaveToFile(), "save after pickup");
+        var loaded = new SceneData(FilesManager.LoadSceneFromFile(TestWorld.Lake, world.Server), world.Server);
+        Check(loaded.m_Gears.ContainsKey(untouched) && !loaded.m_Gears.ContainsKey(guid),
+            "only the confirmed item stays removed after reload");
+    }
+
+    public static void DisconnectAndRejoin()
+    {
+        using var world = new TestWorld();
+        var first = world.Connect("First");
+        var second = world.Connect("Second");
+        var guid = world.Spawn("GEAR_Cloth", Vector3.Zero);
+        first.RequestPickup(guid);
+        world.Wait(() => first.Token != null, "first offer");
+        first.Disconnect();
+        second.RequestPickup(guid);
+        world.Wait(() => second.Token != null, "disconnect releases gear");
+        var back = world.Connect("First");
+        back.Confirm(first.Token);
+        back.RequestPickup(guid);
+        world.Wait(() => back.PickupReplies == 1, "rejoin pickup");
+        Check(back.Token == null && world.Map.m_Gears.ContainsKey(guid), "stale confirmation rejected");
+        second.Confirm(second.Token);
+        world.Wait(() => !world.Map.m_Gears.ContainsKey(guid), "remaining player confirms");
+    }
+
+    public static void RosterAndTeleport()
+    {
+        using var world = new TestWorld();
+        var host = world.Connect("HostPlayer");
+        var target = world.Connect("Test User");
+        var position = new Vector3(5, 4, 3);
+        target.Send(Packet.Type.ClientPosition, w => w.Put(position));
+        host.Send(Packet.Type.Roster);
+        world.Wait(() => host.Roster == 2 && target.State.m_Position == position, "roster and position");
+        host.Chat("tp test user");
+        world.Wait(() => host.Destination != null, "teleport reply");
+        Check(host.Location == position && host.Destination == TestWorld.Lake, "TP case insensitive multi-word name");
+        foreach (string cmd in new[] { "TP", "TP HostPlayer", "/tp Missing" })
         {
-            if(!s.m_Instance.Start(IPAddress.Loopback,IPAddress.IPv6Loopback,0) || !client.Start(IPAddress.Loopback,IPAddress.IPv6Loopback,0))
-                throw new Exception("loopback bind failed");
-            var peer=client.Connect("127.0.0.1",s.m_Instance.LocalPort,s.SessionKey);
-            Pump(()=>client.ConnectedPeersCount==1 && s.m_Instance.ConnectedPeersCount==1);
-            var player=s.m_PlayersData.GetPlayer(0);
-            player.m_GamePlayState=DataStr.PlayerData.GamePlayState.Alive;
-            player.m_Scene=map.m_SceneName;
-            string id=s.m_ScenesData.AddGear(map.m_SceneName,"GEAR_Cloth",Vector3.Zero,Quaternion.Identity,"{}",1,0,true).GUID;
-            var w=new NetDataWriter();
-            w.Put((int)Packet.Type.ClientPickUpGear);w.Put(id);
-            peer.Send(w,DeliveryMethod.ReliableOrdered);
-            Pump(()=>received!=null);
-            w.Reset();w.Put((int)Packet.Type.PickupResult);w.Put(received);w.Put(true);
-            peer.Send(w,DeliveryMethod.ReliableOrdered);
-            Pump(()=>!map.m_Gears.ContainsKey(id));
-            check(true,"loopback item removed after confirmation");
-            if(!other.Start(IPAddress.Loopback,IPAddress.IPv6Loopback,0)) throw new Exception("bind");
-            other.Connect("127.0.0.1",s.m_Instance.LocalPort,s.SessionKey);
-            Pump(()=>s.m_Instance.ConnectedPeersCount==2);
-            player.m_PlayerName="HostPlayer";
-            var target=s.m_PlayersData.GetPlayer(1);
-            target.m_PlayerName="Test User";
-            target.m_GamePlayState=DataStr.PlayerData.GamePlayState.Alive;
-            target.m_Scene=player.m_Scene;
-            target.m_Position=new Vector3(5,4,3);
-            w.Reset();w.Put((int)Packet.Type.Roster);peer.Send(w,DeliveryMethod.ReliableOrdered);
-            Pump(()=>roster==2);
-            check(true,"Tab roster includes both connections");
-            void Chat(string text){
-                w.Reset();w.Put((int)Packet.Type.ClientChatMessage);w.Put(text);
-                peer.Send(w,DeliveryMethod.ReliableOrdered);
-            }
-            Chat("tp test user");
-            Pump(()=>destination!=null);
-            check(location==target.m_Position && destination==target.m_Scene,"TP case insensitive multi-word name");
-            foreach(string cmd in new[]{"TP","TP HostPlayer","/tp Missing"}){
-                error=null; Chat(cmd); Pump(()=>error!=null);
-                check(error.Length>0,"private error "+cmd);
-            }
-            player.m_Scene="OtherScene";
-            destination=null; Chat("/TP Test User"); Pump(()=>destination!=null);
-            check(destination==target.m_Scene,"TP cross-scene request");
+            host.Chat(cmd);
+            world.Wait(() => host.Error != null, cmd);
+            Check(host.Error.Length > 0, "private error " + cmd);
         }
-        finally {other.Stop();client.Stop();s.m_Instance.Stop();}
+        host.EnterScene("CoastalRegion");
+        host.Chat("/TP Test User");
+        world.Wait(() => host.Destination != null, "cross-scene teleport");
+        Check(host.Destination == TestWorld.Lake, "TP cross-scene request");
+    }
+
+    public static void ReliableDelivery()
+    {
+        using var world = new TestWorld();
+        var player = world.Connect("Guest");
+        player.Network.LatencyMs = 35;
+        player.Network.JitterMs = 10;
+        player.Network.DropNextOutbound = 2;
+        player.Send(Packet.Type.Roster);
+        world.Wait(() => player.Roster == 1, "delivery under loss");
+        Check(player.Network.Dropped == 2, "dropped outbound datagrams");
+    }
+
+    public static void SharedSleep()
+    {
+        Check(c_SpeedUpRealSecondsDuration * c_SpeedUpTimeScale == Timeline.c_SecondsInHour * c_SpeedUpHours, "sleep ratio");
+        using var world = new TestWorld();
+        var first = world.Connect("First");
+        var second = world.Connect("Second");
+        first.Sleep(true);
+        world.Wait(() => first.State.m_VisualData.m_LastAction == 7, "one sleeping");
+        float normal = 1f / Timeline.c_SecondsInHour;
+        Check(Math.Abs(world.AdvanceSeconds(1) - normal) < .00001f, "one awake keeps normal time");
+        second.Sleep(true);
+        world.Wait(() => second.State.m_VisualData.m_LastAction == 7, "both sleeping");
+        Check(Math.Abs(world.AdvanceSeconds(c_SpeedUpRealSecondsDuration) - c_SpeedUpHours) < .001f,
+            "both sleeping accelerates time");
+        second.Sleep(false);
+        world.Wait(() => second.State.m_VisualData.m_LastAction == 0, "wake up");
+        Check(Math.Abs(world.AdvanceSeconds(1) - normal) < .00001f, "waking restores normal time");
     }
 }

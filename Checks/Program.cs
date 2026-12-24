@@ -1,174 +1,102 @@
+using System.Diagnostics;
+using System.Xml.Linq;
 using FrostBoundServer;
-using FrostBoundClient;
-using static FrostBoundServer.DataStr;
-using LiteNetLib.Utils;
-void Check(bool valid,string name) {
-    if (!valid) throw new Exception(name);
-    Console.WriteLine("PASS "+name);
-}
+using static RegressionTests;
+using static NetworkCheck;
+using static Assertions;
+
+var tests = new (string Name, Action Run)[]
 {
-    // Synthetic, distinct display times exercise the adapter without assuming game defaults.
-    foreach (float seconds in new[] { 2f, 4f, 8f, 12f })
+    ("Client.WorkTiming", WorkTimingRules),
+    ("Client.ClothingPackets", ClothingPackets),
+    ("Client.ExitSaving", ExitSaving),
+    ("Client.Running", Running),
+    ("Scenes.CabinIdentity", CabinIdentity),
+    ("World.Wildlife", Wildlife),
+    ("World.Persistence", Persistence),
+    ("World.CharacterIdentity", CharacterIdentity),
+    ("Inventory.Reservations", Reservations),
+    ("Inventory.ConcurrentPickup", ConcurrentPickup),
+    ("Inventory.DisconnectAndRejoin", DisconnectAndRejoin),
+    ("Network.RosterAndTeleport", RosterAndTeleport),
+    ("Network.ReliableDelivery", ReliableDelivery),
+    ("Time.SharedSleep", SharedSleep),
+    ("Steam.Room", () => RoomCheck.Run(Check))
+};
+
+static bool Matches(string name, string filter) =>
+    name.Equals(filter, StringComparison.OrdinalIgnoreCase) ||
+    name.StartsWith(filter + ".", StringComparison.OrdinalIgnoreCase);
+
+if (args.Any(a => !tests.Any(t => Matches(t.Name, a))))
+{
+    Console.Error.WriteLine("Expected a suite or scenario: " + string.Join(", ", tests.Select(t => t.Name)));
+    return 2;
+}
+var selected = tests.Where(t => args.Length == 0 || args.Any(a => Matches(t.Name, a))).ToArray();
+
+var report = new XElement("testsuite", new XAttribute("name", "FrostBound"), new XAttribute("tests", selected.Length));
+var summary = new List<string> { "### FrostBound integration tests", "", "| Scenario | Result | Seconds |", "|---|---|---:|" };
+var failures = 0;
+// FilesManager uses process-wide paths. Always run scenarios serially.
+foreach (var (name, run) in selected)
+{
+    var timer = Stopwatch.StartNew();
+    var test = new XElement("testcase", new XAttribute("classname", name.Split('.')[0]), new XAttribute("name", name));
+    Console.WriteLine($"Starting {name}");
+    try
     {
-        var local = WorkTiming.Calculate(.75f, seconds, 0f, false);
-        Check(local.Duration == seconds && !local.NeedsRestore(seconds), $"keep native timer {seconds}s");
-        Check(Math.Abs(local.ExtraHours(99) + seconds / Timeline.c_SecondsInHour - .75f) < .00001f,
-            "cap at completion and exclude normal clock from costs");
-        Check(Math.Abs(local.ExtraHours(seconds / 2) + seconds / 2 / Timeline.c_SecondsInHour - .375f) < .00001f,
-            "cancel halfway pays half");
-        var together = WorkTiming.Calculate(.75f, seconds, seconds / 2, true);
-        Check(together.Duration == 2.25f && together.Elapsed == 1.125f && together.ExtraHours(2) == 0,
-            "joining shared acceleration preserves progress and stops extra drain");
-        Check(together.NeedsRestore(2.25f) && !together.NeedsRestore(8f) && together.NativeDuration == seconds,
-            "restore only the current shared timer");
-        var resumed = WorkTiming.Calculate(.75f, seconds, together.NativeElapsed(1.6875f), false);
-        Check(resumed.Elapsed == seconds * .75f && resumed.ExtraHours(resumed.Elapsed) == 0 && resumed.ExtraHours(0) == 0,
-            "leaving shared acceleration preserves progress and ignores pauses and resets");
+        using var files = new TestFiles();
+        run();
     }
-    Check(WorkTiming.Calculate(1, 3, 0, false).ExtraHours(3) > .98f,
-        "native timer matching the server rate still charges solo costs");
-    Check(WorkTiming.Calculate(0, 0, 0, false) == default, "ignore inactive work timers");
-}
-foreach (bool female in new[] { false, true })
-foreach (bool mask in new[] { false, true })
-{
-    var outfit = new ClothingData { m_Female = female, m_Respirator = mask, m_Body2 = "coat" };
-    var copy = outfit.GetCopy();
-    Check(copy.Equals(outfit), "appearance copy");
-    copy.m_Female = !female;
-    Check(!copy.Equals(outfit), "survivor change triggers resend");
-    var writer = new NetDataWriter();
-    writer.Put(outfit);
-    writer.Put(42);
-    var reader = new NetDataReader(writer.CopyData());
-    var received = reader.GetClothingData();
-    Check(received.Equals(outfit) && reader.GetInt() == 42 && reader.AvailableBytes == 0,
-        $"survivor packet female={female} mask={mask}");
-}
-var exitSave = new ExitSave();
-Check(exitSave.Begin(0) && !exitSave.Begin(1), "ignore repeated quit");
-Check(exitSave.Tick(2, true) == ExitSave.Step.Wait, "wait for existing autosave");
-exitSave.Complete(true);
-Check(exitSave.Tick(3, false) == ExitSave.Step.Request &&
-      exitSave.Tick(4, false) == ExitSave.Step.Wait, "request one fresh exit save");
-exitSave.Complete(true);
-Check(exitSave.Tick(5, true) == ExitSave.Step.Wait &&
-      exitSave.Tick(6, false) == ExitSave.Step.Leave &&
-      exitSave.Tick(7, false) == ExitSave.Step.Wait, "leave once after save finishes");
-exitSave.Begin(10);
-exitSave.Tick(11, false);
-exitSave.Complete(false);
-Check(exitSave.Tick(12, false) == ExitSave.Step.Failed, "stay connected on failure");
-exitSave.Begin(20);
-exitSave.Tick(21, false);
-Check(exitSave.Tick(30020, true) == ExitSave.Step.TimedOut, "bound exit wait");
-exitSave.Complete(true);
-Check(exitSave.Tick(30021, false) == ExitSave.Step.Wait && exitSave.Begin(30022), "ignore late callback and allow retry");
-exitSave.Tick(30023, false);
-exitSave.Cancel();
-exitSave.Complete(true);
-Check(exitSave.Tick(30024, false) == ExitSave.Step.Wait, "cancel on remote disconnect");
-foreach (int fps in new[] {30, 60, 120})
-{
-    var gait = new RunCycle();
-    float dt = 1f / fps;
-    for (int i=0; i<fps; i++) gait.Advance(2.6f, 1, true, dt);
-    Check(gait.Weight == 0, $"walk at {fps} fps");
-    for (int i=0; i<fps; i++)
+    catch (Exception ex)
     {
-        float before = gait.Weight;
-        gait.Advance(5.8f, 1, true, dt);
-        if (gait.Weight < before || gait.Weight-before > 10*dt) throw new Exception("abrupt run blend");
+        failures++;
+        Console.Error.WriteLine($"FAIL {name}: {ex}");
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+            Console.WriteLine($"::error title={name}::{ex.Message.Replace("%", "%25").Replace("\r", "%0D").Replace("\n", "%0A")}");
+        test.Add(new XElement("failure", new XAttribute("message", ex.Message), ex.ToString()));
     }
-    Check(gait.Weight > .99f, $"run at {fps} fps");
-    for (int i=0; i<fps; i++) gait.Advance(2.6f, 1, true, dt);
-    Check(gait.Weight < .01f, $"return to walk at {fps} fps");
-    for (int i=0; i<fps; i++) gait.Advance(i%(fps/10)==0 ? 2.6f*fps/10 : 0, 1, true, dt);
-    Check(gait.Weight < .1f, $"10 Hz walk packets at {fps} fps");
-    for (int i=0; i<fps; i++) gait.Advance(6, -1, true, dt);
-    Check(gait.Weight < .01f, "no backwards sprint");
-    gait.Advance(6, 1, true, dt);
-    gait.Advance(6, 1, false, dt);
-    Check(gait.Weight == 0, "special poses override running");
+    var result = test.Element("failure") == null ? "PASS" : "FAIL";
+    test.SetAttributeValue("time", timer.Elapsed.TotalSeconds);
+    report.Add(test);
+    summary.Add($"| {name} | {result} | {timer.Elapsed.TotalSeconds:F2} |");
+    Console.WriteLine(summary.Last());
 }
-var stride = Enumerable.Range(0, 1001).Select(i => RunCycle.Sample(i/1000f)).ToArray();
-Check(Enumerable.Range(0,1000).Select(i => RunCycle.Contact(i/1000f)).Distinct().SequenceEqual(new[]{-1,0,1}),
-    "two alternating foot contacts per cycle");
-Check(stride[0] == stride[^1] && stride.All(p => p.Thigh > p.Shin && p.Forearm > p.Arm),
-    "continuous stride with forward knees and bent elbows");
-string Cabin(int seed, string scene, float x, float z) =>
-    FrostBoundClient.TransitionIdentity.Create(seed, scene, x, 2f, z);
-var cabin = Cabin(23, "CoastalRegion", 10, -4);
-const string hostCabin = "FishingCabinC_pePm3xZz-ppx8A-kVAqP-J4CDn-5fv5DWeMEoqo";
-const string guestCabin = "FishingCabinC_AU4Slmug-uV338-PInU7-fRVVs-qkHElrEjEKP4";
-string Arrive(string local, string door) =>
-    FrostBoundClient.TransitionIdentity.NetworkScene(local, "FishingCabinC", door);
-Check(Arrive(hostCabin, cabin) == "FishingCabinC_" + cabin &&
-    Arrive(hostCabin, cabin) == Arrive(guestCabin, cabin), "same physical door across local cabin saves");
-Check(Arrive(hostCabin, cabin) != Arrive(guestCabin, Cabin(23, "CoastalRegion", 15, -4)),
-    "separate cabins sharing one template");
-Check(Arrive("CoastalRegion", cabin) == "CoastalRegion" && Arrive(hostCabin, "") == hostCabin &&
-    Arrive("FishingCabinA_other", cabin) == "FishingCabinA_other", "unrelated loads retain their own identity");
-Check(Guid.TryParseExact(cabin, "D", out _) && cabin == Cabin(23, "CoastalRegion", 9.9999f, -4.001f), "same cabin despite position noise");
-Check(cabin != Cabin(23, "CoastalRegion", 11, -5), "equal coordinate sums keep cabins separate");
-Check(cabin != Cabin(23, "LakeRegion", 10, -4) && cabin != Cabin(24, "CoastalRegion", 10, -4), "distinct regions and worlds");
-var dir=Path.GetFullPath("checks-data/"+Guid.NewGuid().ToString("N"));
-if (args.Length > 0) { RoomCheck.Run(dir,Check); return; }
-FilesManager.s_DataDirectory=Path.GetFullPath("runtime/Mods/SkyModData");
-FilesManager.SetSavesFolder(dir);
-var server = new Server(new ServerConfig{m_Seed=23,m_ServerName="Test"});
-server.m_Rules=FilesManager.GetRules("Sandbox");
-var rules=server.m_Rules;
-var regions=rules.m_SpawnRegionBySceneByGUID.Values.SelectMany(x=>x.Values).ToList();
-Check(regions.Count==1093,"1093 regions from official Sandbox");
-Check(regions.Count(r=>r.GetDifficulty("Interloper").MaxDay>0)>0 && regions.All(r=>r.GetDifficulty("Misery").MaxNight==r.GetDifficulty("Stalker").MaxNight),"population fallback");
-int n=0;
-foreach(string mode in new[]{"Stalker","Voyageur","Pilgrim","Interloper","Misery"}) {
-    var scene=new SceneData{m_SceneName=mode};
-    foreach(var r in regions){
-        var sp=new SpawnRegionInstance{m_Data=r};
-        sp.OnAnimalDied(12f,mode);
-        scene.m_AnimalSpawners.Add(n.ToString(),sp);
-        n++;
+report.SetAttributeValue("failures", failures);
+Directory.CreateDirectory("Output");
+report.Save("Output/integration-results.xml");
+summary.Add($"\n**{selected.Length - failures}/{selected.Length} scenarios passed**");
+Console.WriteLine(summary.Last());
+if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is string path)
+    File.AppendAllLines(path, summary);
+return failures == 0 ? 0 : 1;
+
+static class Assertions
+{
+    public static void Check(bool valid, string name)
+    {
+        if (!valid) throw new InvalidOperationException(name);
+        Console.WriteLine("PASS " + name);
     }
-    Check(scene.SaveToFile(server),mode+" write");
-    var saved=FilesManager.LoadSceneFromFile(mode,server);
-    Check(saved.SpawnRegions.Count==regions.Count && saved.SpawnRegions.Select((s,i)=>s.NextRespawnAllowed==12f+regions[i].GetRespawnTime(mode)).All(x=>x),mode+" exact timers");
 }
-Console.WriteLine("Round trips: "+n);
-var map=new SceneData{m_SceneName="LakeRegion"};
-map.SetupAnimalSpawns(server);
-var moose=map.m_AnimalSpawners.Values.First(s=>s.m_Data.GUID=="3852e72a-c8b7-48ac-8ef5-4812ca58f58a");
-moose.OnAnimalDied(12f,"Stalker");
-map.m_Containers["box"]="first";
-map.m_Harvestables.Add("fresh",new HarvestableData{m_GUID="fresh",m_RespawnIn=26});
-map.m_Harvestables.Add("expired",new HarvestableData{m_GUID="expired",m_RespawnIn=1});
-server.m_Timeline.m_ElapsedInGameHours=2;
-server.m_Timeline.m_Time=600;
-server.m_ScenesData.m_LoadedScenes.Add(map.m_SceneName,map);
-Check(server.SaveToFile(),"world save");
-map.m_Containers["box"]="second";
-Check(server.SaveToFile(),"world overwrite");
-var loaded=new SceneData(FilesManager.LoadSceneFromFile("LakeRegion",server),server);
-Check(loaded.m_Containers["box"]=="second" && float.IsPositiveInfinity(loaded.m_AnimalSpawners[moose.m_Data.GUID].m_NextRespawnAllowed),"moose and container");
-Check(loaded.m_Harvestables.ContainsKey("fresh") && !loaded.m_Harvestables.ContainsKey("expired"),"harvest units");
-string root=FilesManager.s_SaveDirectory;
-File.WriteAllText(root+"/23/Scenes/LakeRegion","{");
-Check(FilesManager.LoadSceneFromFile("LakeRegion",server).Containers["box"]=="first","corrupt primary recovery");
-Directory.CreateDirectory(root+"/backup");
-Directory.CreateDirectory(root+"/24");
-File.WriteAllText(root+"/24/ServerData","{");
-Check(FilesManager.GetServerSavesList().Single().Seed==23,"skip junk and corrupt files");
-FilesManager.s_SaveDirectory=root+"/24/ServerData";
-server.m_ScenesData.UnloadScene(server,"LakeRegion");
-Check(server.m_ScenesData.m_LoadedScenes.ContainsKey("LakeRegion"),"failed writes retain scene");
-Check(c_SpeedUpRealSecondsDuration*c_SpeedUpTimeScale==Timeline.c_SecondsInHour*c_SpeedUpHours,"sleep ratio");
-var p=new PickupReservations();
-var id=p.Reserve(1,"a","coat");
-Check(id!=null && p.Reserve(2,"a","coat")==null,"exclusive pickup");
-Check(!p.Complete(2,"a",id,out _) && !p.Complete(1,"b",id,out _) && p.Complete(1,"a",id,out var guid) && guid=="coat" && !p.Complete(1,"a",id,out _),"single valid confirmation");
-id=p.Reserve(1,"a","coat");
-p.Cancel(1);
-Check(!p.Complete(1,"a",id,out _) && p.Reserve(2,"a","coat")!=null,"disconnect releases gear");
-NetworkCheck.Run(server,map,Check);
-Check(!FilesManager.MatchesCharacter("ALFA_123","BETA_23") && !FilesManager.MatchesCharacter("ALFA_-1234567890","ALFA_1234567890") && !FilesManager.MatchesCharacter("ALFA_23","BETA_23") && FilesManager.MatchesCharacter("BETA_23","Beta_23"),"exact world and seed");
+
+sealed class TestFiles : IDisposable
+{
+    readonly string root = Path.GetFullPath("checks-data/" + Guid.NewGuid().ToString("N"));
+    readonly string saves = FilesManager.s_SaveDirectory;
+    readonly string data = FilesManager.s_DataDirectory;
+
+    public TestFiles()
+    {
+        FilesManager.s_DataDirectory = Path.GetFullPath("runtime/Mods/SkyModData");
+        FilesManager.SetSavesFolder(root);
+    }
+
+    public void Dispose()
+    {
+        FilesManager.s_SaveDirectory = saves;
+        FilesManager.s_DataDirectory = data;
+        Directory.Delete(root, recursive: true);
+    }
+}

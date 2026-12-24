@@ -17,13 +17,14 @@ For local tests start with a fresh runtime folder and run
 
     Expand-Archive Packaging/Runtime.zip runtime
     Copy-Item ModAssets/Mods/* runtime/Mods -Recurse
-    Copy-Item Output/Release/FrostBound*.dll runtime/Mods
-    dotnet build Checks
-    ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Debug/net6.0/Checks.dll
+    dotnet build Checks -c Release
+    ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Release/net6.0/FrostBound.IntegrationTests.dll
 
-    ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Debug/net6.0/Checks.dll steam
+The default run includes every scenario. Append a suite or scenario name
+to the last command to narrow the run, for example Inventory, Steam or
+Network.RosterAndTeleport. Results go to Output/integration-results.xml.
+The Steam suite simulates Steam and uses real loopback sockets and LiteNetLib.
 
-The second run simulates Steam and uses real loopback sockets and LiteNetLib.
 Before releasing, verify discovery and relay routing on two separate Steam
 accounts. Test both access modes, wrong passwords, chat, disconnects and
 shutdown. Check Insert for the relay count on both devices. Confirm no direct

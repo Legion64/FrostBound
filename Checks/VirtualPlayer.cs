@@ -1,0 +1,140 @@
+using System.Net;
+using System.Numerics;
+using FrostBoundServer;
+using LiteNetLib;
+using LiteNetLib.Utils;
+using static Assertions;
+
+sealed class VirtualPlayer : IDisposable
+{
+    readonly TestWorld world;
+    readonly string name;
+    readonly NetManager client;
+    NetPeer peer;
+    int id = -1;
+    bool ready;
+    int arrivals;
+    public NetworkSimulator Network { get; } = new();
+    public DataStr.PlayerData State => world.Server.m_PlayersData.GetPlayer(id);
+    public int Roster { get; private set; }
+    public string Error { get; private set; }
+    public string Destination { get; private set; }
+    public Vector3 Location { get; private set; }
+    public int PickupReplies { get; private set; }
+    public string Token { get; private set; }
+    public string Gear { get; private set; }
+    public string Guid { get; private set; }
+
+    public VirtualPlayer(TestWorld world, string name)
+    {
+        this.world = world;
+        this.name = name;
+        var listener = new EventBasedNetListener();
+        client = new NetManager(listener) { IPv6Enabled = false, MtuOverride = 1120 };
+        listener.NetworkReceiveEvent += (_, reader, _, _) =>
+        {
+            try { Receive(reader); }
+            finally { reader.Recycle(); }
+        };
+    }
+
+    public void Join()
+    {
+        if (!client.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, 0))
+            throw new IOException("Cannot bind virtual player");
+        peer = client.Connect("127.0.0.1", Network.Port, world.Server.SessionKey);
+        world.Wait(() => ready, name + " handshake");
+        EnterScene(TestWorld.Lake);
+    }
+
+    public void EnterScene(string scene)
+    {
+        int previous = arrivals;
+        Send(Packet.Type.ClientLoadedScene, w => w.Put(scene));
+        world.Wait(() => arrivals > previous && State.m_Scene == scene &&
+            State.m_GamePlayState == DataStr.PlayerData.GamePlayState.Alive, name + " entering " + scene);
+    }
+
+    public void Poll()
+    {
+        Network.Poll(world.Server.m_Instance.LocalPort, client.LocalPort);
+        client.PollEvents();
+    }
+
+    public void Disconnect()
+    {
+        peer.Disconnect();
+        world.Wait(() => world.Server.GetClient(id) == null, name + " disconnect");
+    }
+
+    public void Send(Packet.Type type, Action<NetDataWriter> payload = null)
+    {
+        var writer = new NetDataWriter();
+        writer.Put((int)type);
+        payload?.Invoke(writer);
+        peer.Send(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    public void Chat(string text)
+    {
+        Error = Destination = null;
+        Send(Packet.Type.ClientChatMessage, w => w.Put(text));
+    }
+
+    public void RequestPickup(string guid) => Send(Packet.Type.ClientPickUpGear, w => w.Put(guid));
+    public void Confirm(string token) => Send(Packet.Type.PickupResult, w => { w.Put(token); w.Put(true); });
+    public void Sleep(bool sleeping) => Send(Packet.Type.ClientAction, w => w.Put(sleeping ? 7 : 0));
+
+    void Receive(NetDataReader reader)
+    {
+        switch ((Packet.Type)reader.GetInt())
+        {
+            case Packet.Type.Welcome:
+                id = reader.GetInt();
+                Send(Packet.Type.Welcome, w => w.Put(name));
+                break;
+            case Packet.Type.CFG:
+                Check(reader.GetConfig().m_Seed == 23 && reader.GetRules() != null, name + " sandbox config");
+                ready = true;
+                break;
+            case Packet.Type.ClientRequestRespawn:
+                arrivals++;
+                Send(Packet.Type.ClientRevived, w => w.Put(-2));
+                break;
+            case Packet.Type.Roster:
+                Roster = reader.GetInt();
+                for (int i = 0; i < Roster; i++)
+                {
+                    reader.GetInt(); reader.GetString(); reader.GetString(); reader.GetInt();
+                }
+                Check(reader.AvailableBytes == Roster * sizeof(int), "one ping per Tab roster row");
+                for (int i = 0; i < Roster; i++) Check(reader.GetInt() >= 0, "nonnegative round-trip milliseconds");
+                break;
+            case Packet.Type.Teleport:
+                reader.GetString();
+                Destination = reader.GetString();
+                Location = reader.GetVector3();
+                break;
+            case Packet.Type.ClientChatMessage:
+                if (reader.GetInt() == -1) Error = reader.GetString();
+                break;
+            case Packet.Type.ClientPickUpGear:
+                PickupReplies++;
+                Token = Guid = Gear = null;
+                if (!reader.GetBool()) break;
+                Gear = reader.GetString();
+                reader.GetString(); reader.GetBool(); reader.GetFloat();
+                reader.GetString(); reader.GetFloat(); reader.GetInt();
+                Guid = reader.GetString();
+                Token = reader.GetString();
+                Check(!string.IsNullOrEmpty(Token) && reader.AvailableBytes == 0, "pickup packet layout");
+                break;
+        }
+    }
+
+    public void Dispose()
+    {
+        client.Stop();
+        Network.Dispose();
+    }
+}

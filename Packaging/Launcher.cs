@@ -38,7 +38,12 @@ public sealed class Release
         }
     }
     public Asset Package { get; private set; }
-    const string Repo = "Legion64/FrostBound-Releases";
+    const string Repo = "Legion64/FrostBound";
+#if INSTALLED
+    const string LauncherAsset = "FrostBound-Setup.exe";
+#else
+    const string LauncherAsset = "FrostBound-Launcher.exe";
+#endif
 
     static WebClient Client()
     {
@@ -81,7 +86,7 @@ public sealed class Release
                 (launcher && version <= LauncherVersion) || (best != null && version <= best.Version)) continue;
             best = r;
         }
-        if (best != null) best.SelectPackage(launcher ? "FrostBound-Setup.exe" :
+        if (best != null) best.SelectPackage(launcher ? LauncherAsset :
             "FrostBound-" + Display(best.Version) + "-Full-Windows-x64.exe");
         return best;
     }
@@ -162,8 +167,10 @@ sealed partial class Launcher : Form
     const string Key = @"HKEY_CURRENT_USER\Software\FrostBound\Launcher";
     string root;
     Release latest;
-    bool busy, installing;
+    bool busy, installing, checkedMod;
+#if INSTALLED
     string pendingSetup;
+#endif
     [STAThread]
     static void Main(string[] args)
     {
@@ -190,15 +197,20 @@ sealed partial class Launcher : Form
             return;
         }
         bool first;
+#if INSTALLED
         string setup;
+#endif
         using (var mutex = new Mutex(true, @"Local\FrostBoundLauncher", out first))
         {
             if (!first) return;
             Application.EnableVisualStyles();
             var form = new Launcher();
             Application.Run(form);
+#if INSTALLED
             setup = form.pendingSetup;
+#endif
         }
+#if INSTALLED
         // Inno Setup checks AppMutex as soon as it starts.
         if (setup != null)
         {
@@ -210,6 +222,7 @@ sealed partial class Launcher : Form
                 MessageBox.Show(ex.Message, "Launcher update failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+#endif
     }
 
     Launcher()
@@ -304,7 +317,8 @@ sealed partial class Launcher : Form
         play.Width = ready ? 204 : 140;
         install.Width = ready ? 140 : 204;
         AcceptButton = valid ? (ready ? play : install) : select;
-        if (!busy) status = latest == null ? "Could not check GitHub for updates." :
+        if (!busy) status = !checkedMod ? "Could not check GitHub for updates." :
+            latest == null ? "No mod alpha has been published yet." :
             !valid ? "Select your Steam game folder to get started." : local != null && local > latest.Version ? "" :
             local == null ? "Ready to install." : local < latest.Version ? "Update available. Close the game first." :
             complete ? "FrostBound is up to date." : "Incomplete installation. Choose Repair.";
@@ -321,8 +335,8 @@ sealed partial class Launcher : Form
         try
         {
             var launcher = Release.CheckLauncher();
-            try { latest = await Release.Latest(); }
-            catch (Exception) { latest = null; }
+            try { latest = await Release.Latest(); checkedMod = true; }
+            catch (Exception) { latest = null; checkedMod = false; }
             Release update;
             try { update = await launcher; }
             catch (Exception ex) {
@@ -330,23 +344,43 @@ sealed partial class Launcher : Form
                 return;
             }
             if (IsDisposed || update == null) return;
+#if INSTALLED
             if (MessageBox.Show(this, "Update FrostBound Launcher from v" + Release.Display(Release.LauncherVersion) +
                 " to v" + Release.Display(update.Version) + "?\n\nThe launcher will restart. Your mod and settings will stay unchanged.",
                 "Launcher update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+#else
+            string path;
+            using (var dialog = new SaveFileDialog {
+                Title = "Save portable launcher v" + Release.Display(update.Version),
+                Filter = "Launcher|*.exe", FileName = "FrostBound-Launcher-" + Release.Display(update.Version) + ".exe"
+            }) {
+                if (MessageBox.Show(this, "Download portable launcher v" + Release.Display(update.Version) +
+                    "? Save it as a new file, then close this launcher and open the new one.",
+                    "Launcher update available", MessageBoxButtons.YesNo) != DialogResult.Yes ||
+                    dialog.ShowDialog(this) != DialogResult.OK) return;
+                path = dialog.FileName;
+            }
+#endif
             status = "Downloading launcher update…";
             progress = 0;
             byte[] data = await update.Download(delegate(int percent) {
                 if (!IsDisposed) { progress = percent; Invalidate(); }
             });
             if (IsDisposed) return;
+#if INSTALLED
             string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "FrostBound", "Updates");
             Directory.CreateDirectory(cache);
             string path = Path.Combine(cache, "FrostBound-Setup.exe");
+#endif
             File.WriteAllBytes(path, data);
             update.Verify(File.ReadAllBytes(path));
+#if INSTALLED
             pendingSetup = path;
             Close();
+#else
+            MessageBox.Show(this, "Download verified. Close this launcher and open:\n" + path, "Portable launcher");
+#endif
         }
         catch (Exception ex)
         {

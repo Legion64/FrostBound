@@ -2,6 +2,10 @@
 
 ## Mod — Unreleased
 
+### Improvements
+
+- Simplify GitHub release titles and group changes by category.
+
 ### Maintenance
 
 - Update LiteNetLib to 2.1.6 in the client, server and Windows installer.
@@ -38,9 +42,11 @@
 
 ### Features
 
+- Choose between the Windows setup and a standalone launcher EXE that stays portable when updated.
 - Check Steam Relay status and manage independent mod and launcher updates.
 - Back up files and preserve shared dependencies during offline removal.
 
 ### Fixes
 
 - Compare alpha builds numerically and exclude legacy stable packages.
+- Check and download both products from Legion64/FrostBound and distinguish an empty release list from a connection failure.

@@ -1,4 +1,4 @@
-#define Launcher "..\Output\FrostBound-Launcher.exe"
+#define Launcher "..\Output\installed\FrostBound-Launcher.exe"
 #define Version GetVersionNumbersString(Launcher)
 
 [Setup]

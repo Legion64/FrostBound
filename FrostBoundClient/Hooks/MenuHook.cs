@@ -823,6 +823,16 @@ namespace FrostBound
                 }
             }
         }
+        // Let the game apply visibility and locking together, including when Tab closes.
+        [HarmonyLib.HarmonyPatch(typeof(InterfaceManager), "ShouldEnableMousePointer")]
+        private static class PlayerPanelMousePointer
+        {
+            private static void Postfix(ref bool __result)
+            {
+                __result = PlayerPanel.ShowPointer(__result);
+            }
+        }
+
         [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.InputManager), "ProcessInput")]
         private static class InputManager_ProcessInput
         {

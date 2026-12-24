@@ -12,32 +12,11 @@ internal static partial class PlayerPanel
     static readonly List<string> names = new();
     internal static List<string> Suggestions(string prefix) =>
         names.Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).OrderBy(n => n).ToList();
-    static bool open;
+    static readonly RosterState roster = new();
+    static bool open => roster.Open;
     static (LiteNetLib.NetPeer Guest, string Name, bool Ban)? pending;
-    internal static bool Interactive => open && RoomMenu.ActiveRoom?.IsHost == true;
-    static bool cursorOwned, previousVisible;
-    static CursorLockMode previousLock;
-
-    internal static void UpdateCursor()
-    {
-        if (Interactive)
-        {
-            if (!cursorOwned)
-            {
-                previousLock = UnityEngine.Cursor.lockState;
-                previousVisible = UnityEngine.Cursor.visible;
-                cursorOwned = true;
-            }
-            UnityEngine.Cursor.lockState = CursorLockMode.None;
-            UnityEngine.Cursor.visible = true;
-        }
-        else if (cursorOwned)
-        {
-            UnityEngine.Cursor.lockState = previousLock;
-            UnityEngine.Cursor.visible = previousVisible;
-            cursorOwned = false;
-        }
-    }
+    internal static bool Interactive => roster.Interactive(RoomMenu.ActiveRoom?.IsHost == true);
+    internal static bool ShowPointer(bool requested) => roster.ShowPointer(RoomMenu.ActiveRoom?.IsHost == true, requested);
     internal static long refresh;
     static int page;
     static int PageSize => Math.Max(1, (int)((Screen.height / Scale - Header - Footer - 24) / RowHeight));
@@ -45,16 +24,16 @@ internal static partial class PlayerPanel
 
     internal static void Update()
     {
-        if (ModMain.Client?.m_IsReady != true || !ModMain.IsGameplayScene() || Minimalizer.s_LoadingFlag)
+        bool available = ModMain.Client?.m_IsReady == true && ModMain.IsGameplayScene() && !Minimalizer.s_LoadingFlag;
+        bool toggled = roster.Update(available, CanvasUI.m_ChatIsOpen, available && Input.GetKeyDown(KeyCode.Tab));
+        if (!available)
         {
-            open = false;
             pending = null;
             rows.Clear(); names.Clear();
             return;
         }
-        if (!CanvasUI.m_ChatIsOpen && Input.GetKeyDown(KeyCode.Tab))
+        if (toggled)
         {
-            open = !open;
             page = 0;
             refresh = 0;
         }

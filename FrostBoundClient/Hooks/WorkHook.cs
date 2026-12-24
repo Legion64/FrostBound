@@ -3,6 +3,7 @@ using FrostBoundServer;
 using HarmonyLib;
 using Il2Cpp;
 using Il2CppTLD.Gear;
+using UnityEngine;
 
 namespace FrostBoundClient;
 
@@ -30,6 +31,20 @@ internal static class WorkHook
     }
 
     private static float inventoryHours;
+
+    internal static void DrawBreakdown()
+    {
+        if (Event.current.type != EventType.Repaint || !ModMain.IsMultiplayer() || Minimalizer.s_LoadingFlag) return;
+        var panel = InterfaceManager.GetPanel<Panel_BreakDown>();
+        if (!panel) return;
+        var timer = WorkTiming.Breakdown(panel.IsBreakingDown(), panel.m_DurationHours, panel.m_SecondsToBreakDown,
+            panel.m_TimeSpentBreakingDown, SleepHook.s_LastEveryoneIsSleeping);
+        if (timer.Duration <= 0) return;
+        float width = Mathf.Clamp(Screen.width * .2f, 180f, 420f);
+        float x = (Screen.width - width) / 2, y = Screen.height * .72f;
+        GUI.Box(new Rect(x, y, width, 32), timer.Countdown);
+        GUI.DrawTexture(new Rect(x, y + 28, width * timer.Progress, 4), Texture2D.whiteTexture);
+    }
 
     // Let the game choose the timer, skill modifiers, fade and original day length.
     // Only the world clock must return to the server rate before the next update.

@@ -4,6 +4,7 @@ using FrostBoundServer;
 using LiteNetLib;
 using LiteNetLib.Utils;
 using static Assertions;
+using FrostBound;
 
 sealed class VirtualPlayer : IDisposable
 {
@@ -14,9 +15,17 @@ sealed class VirtualPlayer : IDisposable
     int id = -1;
     bool ready;
     int arrivals;
+    public int Arrivals => arrivals;
+    public int Teleports { get; private set; }
+    public string Origin { get; private set; }
+    public Vector3 SpawnPosition { get; private set; }
+    public Dictionary<int, HeldGear> ObservedGear { get; } = new();
+    public List<string> Broken { get; } = new();
+    HeldGear held = HeldGear.Empty;
     public NetworkSimulator Network { get; } = new();
     public DataStr.PlayerData State => world.Server.m_PlayersData.GetPlayer(id);
     public int Roster { get; private set; }
+    public int RosterReplies { get; private set; }
     public string Error { get; private set; }
     public string Destination { get; private set; }
     public Vector3 Location { get; private set; }
@@ -85,6 +94,13 @@ sealed class VirtualPlayer : IDisposable
     public void Confirm(string token) => Send(Packet.Type.PickupResult, w => { w.Put(token); w.Put(true); });
     public void Sleep(bool sleeping) => Send(Packet.Type.ClientAction, w => w.Put(sleeping ? 7 : 0));
 
+    public bool Hold(string item, bool burning = false)
+    {
+        if (!HeldGear.Update(ref held, item, burning)) return false;
+        Send(Packet.Type.ClientHoldigGear, w => { w.Put(held.Name); w.Put(held.Variant); });
+        return true;
+    }
+
     void Receive(NetDataReader reader)
     {
         switch ((Packet.Type)reader.GetInt())
@@ -98,10 +114,16 @@ sealed class VirtualPlayer : IDisposable
                 ready = true;
                 break;
             case Packet.Type.ClientRequestRespawn:
+                SpawnPosition = reader.GetVector3();
+                reader.GetQuaternion();
+                reader.GetBool();
                 arrivals++;
-                Send(Packet.Type.ClientRevived, w => w.Put(-2));
+                FrostBoundClient.SceneTransition.ConfirmSpawn(SpawnPosition,
+                    reviver => Send(Packet.Type.ClientRevived, w => w.Put(reviver)),
+                    position => Send(Packet.Type.ClientPosition, w => w.Put(position)));
                 break;
             case Packet.Type.Roster:
+                RosterReplies++;
                 Roster = reader.GetInt();
                 for (int i = 0; i < Roster; i++)
                 {
@@ -111,9 +133,17 @@ sealed class VirtualPlayer : IDisposable
                 for (int i = 0; i < Roster; i++) Check(reader.GetInt() >= 0, "nonnegative round-trip milliseconds");
                 break;
             case Packet.Type.Teleport:
-                reader.GetString();
+                Teleports++;
+                Origin = reader.GetString();
                 Destination = reader.GetString();
                 Location = reader.GetVector3();
+                break;
+            case Packet.Type.ClientHoldigGear:
+                int sender = reader.GetInt();
+                ObservedGear[sender] = new HeldGear(reader.GetString(), reader.GetInt());
+                break;
+            case Packet.Type.ClientBreakDown:
+                Broken.Add(reader.GetString());
                 break;
             case Packet.Type.ClientChatMessage:
                 if (reader.GetInt() == -1) Error = reader.GetString();

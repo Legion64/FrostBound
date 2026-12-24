@@ -18,7 +18,7 @@ namespace FrostBoundClient
         public static string s_SceneSpawnOverride = "";
         public static bool s_LoadingFlag = false;
         public static int s_FramesDelayBeforeSendNewScene = 0;
-        private static string pendingTarget = "", pendingEntrance = "";
+        private static readonly SceneTransition transition = new();
         private static string localScene = "", networkScene = "";
 
         // Start can run before connection and saved doors can restore their own GUID.
@@ -31,32 +31,22 @@ namespace FrostBoundClient
                 if (ModMain.Client?.m_IsReady != true) return;
                 var door = __instance.m_LoadSceneParent != null
                     ? __instance.m_LoadSceneParent.gameObject : __instance.gameObject;
-                pendingTarget = string.IsNullOrEmpty(__instance.m_SceneToLoad)
+                string pendingTarget = string.IsNullOrEmpty(__instance.m_SceneToLoad)
                     ? __instance.GetSceneToLoad() : __instance.m_SceneToLoad;
-                pendingEntrance = GetTransitionGuid(door);
+                string pendingEntrance = GetTransitionGuid(door);
+                transition.Door(pendingTarget, pendingEntrance);
                 FrostBound.Logger.Log($"Door {door.scene.name} -> {pendingTarget} [{pendingEntrance}]");
             }
         }
 
-        internal static void PrepareMap(string scene)
-        {
-            pendingTarget = pendingEntrance = "";
-            if (string.IsNullOrEmpty(scene)) return;
-            int split = scene.LastIndexOf('_');
-            if (split > 0 && Guid.TryParseExact(scene.Substring(split + 1), "D", out _))
-            {
-                pendingTarget = scene.Substring(0, split);
-                pendingEntrance = scene.Substring(split + 1);
-            }
-        }
+        internal static string PrepareMap(string scene) => transition.PrepareMap(scene);
 
         internal static string Arrive(string local)
         {
             localScene = local;
-            networkScene = TransitionIdentity.NetworkScene(local, pendingTarget, pendingEntrance);
-            if (pendingTarget != "")
+            networkScene = transition.Arrive(local);
+            if (local != networkScene)
                 FrostBound.Logger.Log($"Arrival {local} -> {networkScene}");
-            pendingTarget = pendingEntrance = "";
             return networkScene;
         }
 
@@ -303,8 +293,9 @@ namespace FrostBoundClient
                 SaveGameSystem.ResetForSceneLoad();
                 if (GameManager.IsMainMenuActive() || GameManager.IsActiveScene("Empty"))
                 {
-                    GameManager.LoadSceneAsynchronously(s_SceneSpawnOverride);
+                    string target = s_SceneSpawnOverride;
                     s_SceneSpawnOverride = "";
+                    GameManager.LoadSceneAsynchronously(target);
                     GameManager.SetPhysicsAutoSimulationEnabled(false);
                     return false;
                 }

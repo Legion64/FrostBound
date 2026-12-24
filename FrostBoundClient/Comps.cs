@@ -19,7 +19,7 @@ using static FrostBoundServer.DataStr;
 
 namespace FrostBound
 {
-    public class Comps
+    public partial class Comps
     {
         public static void RegisterComponents()
         {
@@ -84,6 +84,7 @@ namespace FrostBound
             public OtherPlayerGear(IntPtr ptr) : base(ptr) { }
             public string m_GearName = "";
             public NetworkPlayer.GearHandPose m_HandPose = 0; 
+            public Light m_FlareLight;
         }
         public class OtherPlayerBullet : MonoBehaviour
         {
@@ -1224,7 +1225,7 @@ namespace FrostBound
             }
         }
 
-        public class NetworkPlayer : MonoBehaviour
+        public partial class NetworkPlayer : MonoBehaviour
         {
             public NetworkPlayer(IntPtr ptr) : base(ptr) { }
             public int m_PlayerID = 0;
@@ -1294,16 +1295,6 @@ namespace FrostBound
             private bool m_LeftFoot = true;
             private float s_NextFoostep = 0;
 
-            public enum GearHandPose
-            {
-                None = 0,
-                Pistol = 1,
-                Rifle = 2,
-                Lantern = 3,
-                GenericHold = 4,
-                Matches = 5,
-                Bow = 6,
-            }
 
             public enum Actions
             {
@@ -1412,28 +1403,21 @@ namespace FrostBound
                 m_VisualData.m_GearInHands = GearName;
                 m_VisualData.m_GearVariant = GearVariant;
 
-                if (string.IsNullOrEmpty(GearName))
-                {
-                    m_GearHandPose = GearHandPose.None;
-                    if (m_Animator)
-                    {
-                        m_Animator.SetInteger("Gear", (int)m_GearHandPose);
-                    }
-                }
-
+                m_GearHandPose = GearHandPose.None;
                 foreach (OtherPlayerGear Gear in m_VisualGears)
                 {
-                    if(Gear.m_GearName == GearName)
+                    bool held = Gear.m_GearName == GearName;
+                    if (held) m_GearHandPose = Gear.m_HandPose;
+                    if (Gear.m_FlareLight)
                     {
-                        m_GearHandPose = Gear.m_HandPose;
-                        if (m_Animator)
-                        {
-                            m_Animator.SetInteger("Gear", (int)m_GearHandPose);
-                        }
+                        bool burning = held && new HeldGear(GearName, GearVariant).Lit;
+                        Gear.m_FlareLight.enabled = burning;
+                        var flare = Gear.GetComponent<FlareItem>();
+                        if (flare && flare.m_FXGameObject) flare.m_FXGameObject.SetActive(burning);
                     }
-                    
-                    Gear.gameObject.SetActive(Gear.m_GearName == GearName);
+                    Gear.gameObject.SetActive(held);
                 }
+                if (m_Animator) m_Animator.SetInteger("Gear", (int)m_GearHandPose);
             }
 
             public void SetCrouching(bool IsCrouching)
@@ -1988,7 +1972,17 @@ namespace FrostBound
             {
                 Comps.OtherPlayerGear Gear = Obj.AddComponent<Comps.OtherPlayerGear>();
                 Gear.m_GearName = GearName;
-                Gear.m_HandPose = HandPose;
+                Gear.m_HandPose = HeldGear.Pose(GearName, HandPose);
+                if (new HeldGear(GearName, 0).IsFlare)
+                {
+                    var light = Obj.AddComponent<Light>();
+                    light.type = LightType.Point;
+                    light.color = GearName == "GEAR_BlueFlare" ? new Color(.2f, .5f, 1f) : new Color(1f, .12f, .04f);
+                    light.range = 9f;
+                    light.intensity = 3f;
+                    light.enabled = false;
+                    Gear.m_FlareLight = light;
+                }
                 Player.m_VisualGears.Add(Gear);
             }
 

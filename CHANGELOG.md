@@ -2,8 +2,17 @@
 
 ## Mod — Unreleased
 
+### Fixes
+
+- Prevent cursor flicker while the host uses the Tab player list.
+- Load the correct cabin scene when teleporting while preserving its shared door identity.
+- Sync the arrival position immediately after loading a new scene, even before the player moves.
+- Show lit red and blue flares and restore held-item poses on other players.
+- Show a countdown and progress bar while breaking down objects in multiplayer.
+
 ### Maintenance
 
+- Simulate cabin and region teleports, held gear, flare lighting, breakdown progress and Tab cursor behavior offline.
 - Run offline multiplayer tests in Windows CI for contested pickups, reconnections, shared sleep and packet loss.
 
 ## Mod — [0.1.1-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.1-alpha.1) — 2026-12-24

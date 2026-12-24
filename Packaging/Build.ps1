@@ -2,13 +2,21 @@ $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
 $version = [regex]::Match((Get-Content FrostBoundClient/Properties/AssemblyInfo.cs -Raw),'ModVersion = "([0-9]+\.[0-9]+\.[0-9]+-alpha\.[1-9][0-9]*)"').Groups[1].Value
 if (!$version -or ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version")) { throw "Version mismatch" }
-if ((Get-FileHash Packaging/Runtime.zip).Hash -ne '33788E0C63DEC1304878331019424BD6BC318B7F7622DE716ADAC74D692ABFD2') { throw "Unexpected runtime" }
+if ((Get-FileHash Packaging/Runtime.zip).Hash -ne '16DE6ECF88318DCAF4A670E5BFF6A4D95AD51584019BEF5277FF04B74A882D0F') { throw "Unexpected runtime" }
 dotnet build FrostBoundClient -c Release -p:NuGetAudit=false
 if ($LASTEXITCODE) { throw 'Build failed' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $work = Join-Path "$pwd\stage" ([guid]::NewGuid().ToString())
 $payload = "$work\payload"
 [IO.Compression.ZipFile]::ExtractToDirectory("$pwd/Packaging/Runtime.zip",$payload)
+$netAssembly = [Reflection.AssemblyName]::GetAssemblyName("$payload/UserLibs/LiteNetLib.dll")
+foreach ($project in 'FrostBoundClient','FrostBoundServer') {
+    $xml = [xml](Get-Content "$project/$project.csproj" -Raw)
+    $netPackage = @($xml.Project.ItemGroup.PackageReference | Where-Object Include -eq 'LiteNetLib')
+    if ($netPackage.Count -ne 1 -or $netAssembly.Name -cne 'LiteNetLib' -or $netAssembly.Version.ToString(3) -ne $netPackage[0].Version) {
+        throw "LiteNetLib version mismatch between $project and Packaging/Runtime.zip"
+    }
+}
 Copy-Item ModAssets/Mods/* "$payload/Mods" -Recurse
 Copy-Item Output/Release/FrostBoundClient.dll,Output/Release/FrostBoundServer.dll "$payload/Mods"
 foreach ($name in 'FrostBoundClient','FrostBoundServer') {

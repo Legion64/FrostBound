@@ -6,6 +6,7 @@
 
 - Update LiteNetLib to 2.1.6 in the client, server and Windows installer.
 - Flag new public Steam builds on GitHub and Discord without blocking play.
+- Reorganize the README around installation, Steam lobbies and in-game controls.
 - Automate Windows tests, security scans, commit checks and changelog drafts.
 
 ### Features
@@ -32,6 +33,7 @@
 ### Maintenance
 
 - Flag new public Steam builds on GitHub and Discord without blocking play.
+- Add the launcher logo to the README and separate launcher build instructions from player setup.
 - Automate Windows tests, security scans, commit checks and changelog drafts.
 
 ### Features

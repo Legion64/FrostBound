@@ -38,10 +38,15 @@
 
 You’ll need **The Long Dark 2.61** on **Steam for Windows x64**. Check [GitHub Releases](https://github.com/Legion64/FrostBound/releases) for the launcher. Both editions require .NET Framework 4.8 or later.
 
-- **FrostBound-Setup.exe** installs the launcher for your Windows account and adds a Start menu shortcut.
-- **FrostBound-Launcher.exe** runs directly. Updates save a new EXE without installing the launcher.
+- [**FrostBound-Setup.exe**](https://github.com/Legion64/FrostBound/releases/download/setup-v0.1.0-alpha.1/FrostBound-Setup.exe) installs the launcher for your Windows account and adds a Start menu shortcut.
+- [**FrostBound-Launcher.exe**](https://github.com/Legion64/FrostBound/releases/download/setup-v0.1.0-alpha.1/FrostBound-Launcher.exe) runs directly. Updates save a new EXE without installing the launcher.
 
-Both editions remember the game folder for your Windows account. Once the mod alpha is published, select `tld.exe` in the launcher and choose **Install**. Until then, build the full installer once for your group.
+Close the game, select `tld.exe` in the launcher and choose **Install**. Both editions remember the game folder for your Windows account. Start the game with Steam running and open **Survival → FrostBound**.
+
+For manual installation, download the [full mod installer](https://github.com/Legion64/FrostBound/releases/download/v0.1.0-alpha.1/FrostBound-0.1.0-alpha.1-Full-Windows-x64.exe) and select `tld.exe`. The Windows packages are unsigned.
+
+<details>
+<summary>Build the full installer from source</summary>
 
 1. Download the [source ZIP](https://github.com/Legion64/FrostBound/archive/refs/heads/main.zip) and extract it, or clone this repository.
 2. Install the .NET 10 SDK. Open Windows PowerShell 5.1 in the folder containing `BUILD.txt` and run
@@ -51,6 +56,8 @@ Both editions remember the game folder for your Windows account. Once the mod al
 3. Open `Output` and find `FrostBound-0.1.0-alpha.1-Full-Windows-x64.exe`. It includes MelonLoader, the mod and its dependencies. The installer is unsigned.
 4. On each PC, close the game, run the same installer and select `tld.exe`. To find it in Steam, right-click **The Long Dark → Manage → Browse local files**.
 5. Start the game with Steam running and open **Survival → FrostBound**.
+
+</details>
 
 <details>
 <summary>Upgrading from SkyCoop or an older build?</summary>

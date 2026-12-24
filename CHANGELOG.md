@@ -2,6 +2,8 @@
 
 ## Mod — Unreleased
 
+## Mod — [0.1.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/v0.1.0-alpha.1) — 2026-12-24
+
 ### Improvements
 
 - Simplify GitHub release titles and group changes by category.
@@ -33,6 +35,8 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+## Launcher — [0.1.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/setup-v0.1.0-alpha.1) — 2026-12-24
 
 ### Maintenance
 

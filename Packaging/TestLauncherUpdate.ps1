@@ -20,13 +20,13 @@ $ignored = @(
 )
 if ([Release]::LauncherUpdate((ConvertTo-Json -InputObject $ignored))) { throw 'Unexpected update' }
 $list = $ignored + @(
-    @{ tag_name='frostbound-v0.1.0-alpha.9'; prerelease=$true; assets=@($asset) }
-    @{ tag_name='frostbound-v0.1.0-alpha.10'; prerelease=$true; assets=@($asset) }
-    @{ tag_name='frostbound-v0.1.0-alpha.8'; prerelease=$true; assets=@($asset) }
+    @{ tag_name='frostbound-v0.99.0-alpha.9'; prerelease=$true; assets=@($asset) }
+    @{ tag_name='frostbound-v0.99.0-alpha.10'; prerelease=$true; assets=@($asset) }
+    @{ tag_name='frostbound-v0.99.0-alpha.8'; prerelease=$true; assets=@($asset) }
 )
 $json = ConvertTo-Json -InputObject $list -Depth 5
 $update = [Release]::LauncherUpdate($json)
-if ($update.Version -ne [version]'0.1.0.10') { throw 'Wrong version' }
+if ($update.Version -ne [version]'0.99.0.10') { throw 'Wrong version' }
 $update.Verify($data)
 $data[0] = $data[0] -bxor 1
 try { $update.Verify($data); throw 'Corrupt setup accepted' } catch [IO.InvalidDataException] {}

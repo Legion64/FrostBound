@@ -28,6 +28,8 @@ internal static unsafe class SteamNative
     internal static extern nint SteamUtils_v010();
     [DllImport("steam_api64", EntryPoint = "SteamAPI_SteamNetworkingSockets_SteamAPI_v012", CallingConvention = CallingConvention.Cdecl)]
     internal static extern nint SteamNetworkingSockets();
+    [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingSockets_RunCallbacks", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern void RunSocketCallbacks(nint sockets);
     [DllImport("steam_api64", EntryPoint = "SteamAPI_SteamNetworkingUtils_SteamAPI_v004", CallingConvention = CallingConvention.Cdecl)]
     internal static extern nint SteamNetworkingUtils();
     [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamUtils_GetAppID", CallingConvention = CallingConvention.Cdecl)]

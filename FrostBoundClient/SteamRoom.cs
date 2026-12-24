@@ -28,6 +28,18 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
     public int Players => players;
     uint listener;
     long refresh;
+    static long nextDispatch;
+
+    // Steamworks.NET uses manual dispatch. Pump only networking socket events
+    // on the game thread, leaving the game's Steam API callback queue alone.
+    internal static void DispatchHostEvents()
+    {
+        long now = Environment.TickCount64;
+        if (now < nextDispatch) return;
+        nextDispatch = now + 50;
+        nint api = SteamNetworkingSockets();
+        if (api != 0) RunSocketCallbacks(api);
+    }
 
     static nint Resolve(string name, System.Reflection.Assembly assembly, DllImportSearchPath? path) =>
         name == "steam_api64" ? GetModuleHandle("steam_api64.dll") : 0;
@@ -130,13 +142,17 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
 
     // ICE disabled at creation, before any address negotiation on either end.
     static Option RelayOnly => new Option { Key = 104, Type = 1, Value = 0 };
+    // TimeoutInitial (ms). Leave time for room authentication within the 40s handshake.
+    static Option InitialTimeout => new Option { Key = 24, Type = 1, Value = 30000 };
+
     public void Host(string code, string name, bool locked)
     {
         WaitForRelay();
-        Option* options = stackalloc Option[2];
+        Option* options = stackalloc Option[3];
         options[0] = RelayOnly;
         options[1] = new Option { Key = 201, Type = 5, Value = Marshal.GetFunctionPointerForDelegate(Callback).ToInt64() };
-        listener = CreateListenSocketP2P(sockets, Port, 2, options);
+        options[2] = InitialTimeout;
+        listener = CreateListenSocketP2P(sockets, Port, 3, options);
         if (listener == 0) throw new IOException("Steam Relay listener unavailable.");
         byte* result = stackalloc byte[16];
         Wait(CreateLobby(mm, 2, RoomTransport.Capacity), 513, 16, result);
@@ -167,8 +183,8 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         byte* identity = stackalloc byte[136];
         new Span<byte>(identity,136).Clear();
         SteamNetworkingIdentity_SetSteamID64(identity, owner);
-        Option option = RelayOnly;
-        uint link = ConnectP2P(sockets, identity, Port, 1, &option);
+        Option* options = stackalloc Option[2] { RelayOnly, InitialTimeout };
+        uint link = ConnectP2P(sockets, identity, Port, 2, options);
         if (link == 0) throw new IOException("Steam Relay connection unavailable.");
         return link;
     }

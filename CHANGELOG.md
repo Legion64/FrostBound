@@ -2,6 +2,10 @@
 
 ## Mod — Unreleased
 
+### Fixes
+
+- Fix Steam Relay error 5003 when the host misses a connection request after a guest joins the lobby. Allow 30 seconds for the initial connection.
+
 ## Mod — [0.1.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.0-alpha.1) — 2026-12-24
 
 ### Improvements
@@ -35,6 +39,10 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+### Maintenance
+
+- Bundle the Steam Relay fix in both installed and portable launchers.
 
 ## Launcher — [0.1.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.0-alpha.1) — 2026-12-24
 

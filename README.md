@@ -34,12 +34,12 @@
 ## Installation
 
 > [!IMPORTANT]
-> **Early alpha · 0.1.0-alpha.1** — Testing with two Steam accounts is still pending. Back up your saves before playing and use the same build on every PC.
+> **Early alpha · 0.1.1-alpha.1** — Back up your saves before playing and use the same build on every PC.
 
 For **The Long Dark 2.61** on **Steam for Windows x64**, choose **one** download. Both include the complete mod and require .NET Framework 4.8 or later.
 
-- [**FrostBound-Setup.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.1.0-alpha.1/FrostBound-Setup.exe) installs the launcher and adds a Start menu shortcut.
-- [**FrostBound-Launcher.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.1.0-alpha.1/FrostBound-Launcher.exe) runs directly. Portable updates save a new EXE.
+- [**FrostBound-Setup.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.1.1-alpha.1/FrostBound-Setup.exe) installs the launcher and adds a Start menu shortcut.
+- [**FrostBound-Launcher.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.1.1-alpha.1/FrostBound-Launcher.exe) runs directly. Portable updates save a new EXE.
 
 Close the game, open the launcher, select `tld.exe` if prompted and choose **Install**. Start the game with Steam running and open **Survival → FrostBound**. Installation and repair work offline. Both downloads are unsigned.
 

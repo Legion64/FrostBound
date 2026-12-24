@@ -19,6 +19,12 @@ var tests = new (string Name, Action Run)[]
     ("Inventory.ConcurrentPickup", ConcurrentPickup),
     ("Inventory.DisconnectAndRejoin", DisconnectAndRejoin),
     ("Network.RosterAndTeleport", RosterAndTeleport),
+    ("Network.CabinTeleport", GameplayTests.CabinTeleport),
+    ("Network.RegionTeleport", GameplayTests.RegionTeleport),
+    ("Network.FlareLight", GameplayTests.FlareLight),
+    ("Network.HeldPoses", GameplayTests.HeldPoses),
+    ("Time.BreakdownDisplay", GameplayTests.BreakdownDisplay),
+    ("Client.TabPointer", GameplayTests.TabPointer),
     ("Network.ReliableDelivery", ReliableDelivery),
     ("Time.SharedSleep", SharedSleep),
     ("Steam.Room", () => RoomCheck.Run(Check))

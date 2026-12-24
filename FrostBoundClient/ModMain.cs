@@ -134,6 +134,7 @@ namespace FrostBound
         public override void OnGUI()
         {
             DebugGUI.Render();
+            WorkHook.DrawBreakdown();
             RoomMenu.Draw();
             PlayerPanel.Draw();
         }
@@ -150,7 +151,6 @@ namespace FrostBound
             base.OnLateUpdate();
 
             SleepHook.LateUpdate();
-            PlayerPanel.UpdateCursor();
         }
 
         public override void OnUpdate()
@@ -314,18 +314,14 @@ namespace FrostBound
 
         public static void ChangeMap()
         {
-            Minimalizer.PrepareMap(Client.m_Config.m_SceneToSpawn);
-            DataStr.ServerConfig CFG = Client.m_Config;
-            EmptyScene.s_SceneLoadFromEmpty = Client.m_Config.m_SceneToSpawn;
-            Minimalizer.s_SceneSpawnOverride = Client.m_Config.m_SceneToSpawn;
-            SceneManager.LoadEmptyScene();
+            ChangeMap(Client.m_Config.m_SceneToSpawn);
         }
 
         public static void ChangeMap(string Scene)
         {
-            Minimalizer.PrepareMap(Scene);
-            EmptyScene.s_SceneLoadFromEmpty = Scene;
-            Minimalizer.s_SceneSpawnOverride = Scene;
+            string asset = Minimalizer.PrepareMap(Scene);
+            EmptyScene.s_SceneLoadFromEmpty = asset;
+            Minimalizer.s_SceneSpawnOverride = asset;
             SceneManager.LoadEmptyScene();
         }
 

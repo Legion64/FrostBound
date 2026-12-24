@@ -18,6 +18,9 @@ static class RegressionTests
             Check(Math.Abs(local.ExtraHours(seconds / 2) + seconds / 2 / Timeline.c_SecondsInHour - .375f) < .00001f,
                 "cancel halfway pays half");
             var together = WorkTiming.Calculate(.75f, seconds, seconds / 2, true);
+            Check(local.SecondsLeft == seconds && together.SecondsLeft == 2 &&
+                WorkTiming.Calculate(.75f, seconds, seconds + .1f, false).SecondsLeft == 0,
+                "breakdown countdown rounds up and stops at zero");
             Check(together.Duration == 2.25f && together.Elapsed == 1.125f && together.ExtraHours(2) == 0,
                 "joining shared acceleration preserves progress and stops extra drain");
             Check(together.NeedsRestore(2.25f) && !together.NeedsRestore(8f) && together.NativeDuration == seconds,
@@ -115,6 +118,13 @@ static class RegressionTests
         string Cabin(int seed, string scene, float x, float z) =>
             FrostBoundClient.TransitionIdentity.Create(seed, scene, x, 2f, z);
         var cabin = Cabin(23, "CoastalRegion", 10, -4);
+        var asset = TransitionIdentity.LoadTarget("FishingCabinC_" + cabin, out var entrance);
+        Check(asset == "FishingCabinC" && entrance == cabin &&
+            TransitionIdentity.MapArrival(asset, asset, entrance) == "FishingCabinC_" + cabin &&
+            TransitionIdentity.MapArrival("FishingCabinC_local", asset, entrance) == "FishingCabinC_" + cabin &&
+            TransitionIdentity.MapArrival("LakeRegion", asset, entrance) == "LakeRegion", "direct cabin teleport identity");
+        Check(TransitionIdentity.LoadTarget("LakeRegion", out var regionDoor) == "LakeRegion" && regionDoor == "" &&
+            TransitionIdentity.LoadTarget("Region_Subscene", out _) == "Region_Subscene", "ordinary map teleport");
         const string hostCabin = "FishingCabinC_pePm3xZz-ppx8A-kVAqP-J4CDn-5fv5DWeMEoqo";
         const string guestCabin = "FishingCabinC_AU4Slmug-uV338-PInU7-fRVVs-qkHElrEjEKP4";
         string Arrive(string local, string door) =>

@@ -18,6 +18,11 @@ internal readonly record struct WorkTiming(float NativeDuration, float Duration,
     // in a reusable panel, even if the action ends before the next frame.
     internal bool NeedsRestore(float current) => Shared && Duration != NativeDuration && current == Duration;
     internal float NativeElapsed(float after) => NativeDuration * Math.Clamp(after / Duration, 0f, 1f);
+    internal int SecondsLeft => (int)MathF.Ceiling(Math.Max(0f, Duration - Elapsed));
+    internal float Progress => Duration > 0 ? Math.Clamp(Elapsed / Duration, 0f, 1f) : 0;
+    internal string Countdown => $"{SecondsLeft / 60:00}:{SecondsLeft % 60:00}";
+    internal static WorkTiming Breakdown(bool active, float hours, float duration, float elapsed, bool shared) =>
+        active ? Calculate(hours, duration, elapsed, shared) : default;
 
     internal float ExtraHours(float after)
     {

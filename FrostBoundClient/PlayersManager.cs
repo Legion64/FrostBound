@@ -37,8 +37,7 @@ namespace FrostBound
             public Quaternion m_LastSentRotation = Quaternion.identity;
             public float m_LastSentTilt = 0;
 
-            public string m_GearName = "";
-            public int m_GearVariant = 0;
+            internal HeldGear LastHeld = HeldGear.Empty;
             public string m_HeadGear = "";
             public string m_BodyGear = "";
             public int m_Tier = -1; // -1 so, when we loads for first time, we not treat it like updated tier yet, but wait for respawn.
@@ -371,10 +370,10 @@ namespace FrostBound
                                     }
                                 }
                             }
-                            if (m_LocalPlayerData.m_GearName != HoldingGear)
+                            bool burning = Gi && Gi.m_FlareItem && Gi.m_FlareItem.m_State == FlareState.Burning;
+                            if (HeldGear.Update(ref m_LocalPlayerData.LastHeld, HoldingGear, burning))
                             {
-                                m_LocalPlayerData.m_GearName = HoldingGear;
-                                ClientSend.SendHoldingGear(HoldingGear, m_LocalPlayerData.m_GearVariant);
+                                ClientSend.SendHoldingGear(HoldingGear, m_LocalPlayerData.LastHeld.Variant);
                             }
                             if (m_LocalPlayerData.m_LastSentCrouch != PM.PlayerIsCrouched())
                             {
@@ -953,8 +952,7 @@ namespace FrostBound
                 GameManager.GetLifeAfterDeathManager().PlayRespawnTimeline();
             }
 
-            ClientSend.SendPosition(Position);
-            ClientSend.SendRevived(-2);
+            SceneTransition.ConfirmSpawn(Position, ClientSend.SendRevived, ClientSend.SendPosition);
 
             MenuHook.RemovePleaseWait();
             InterfaceManager.TrySetPanelEnabled<Panel_LifeAfterDeath>(false);

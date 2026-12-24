@@ -1,5 +1,7 @@
 # FrostBound
 
+[Windows CI](https://github.com/Legion64/FrostBound/actions/workflows/windows.yml) · [CodeQL](https://github.com/Legion64/FrostBound/actions/workflows/codeql.yml) · [Changelog drafts](https://github.com/Legion64/FrostBound/actions/workflows/quality.yml?query=branch%3Amain)
+
 Play Survival mode with friends in The Long Dark 2.61 on Steam for Windows x64. Host a world on your PC, create a public or password-protected lobby, and use the player list and chat to find each other.
 
 **Mod and launcher 0.1.0-alpha.1** · [Mod notes](Packaging/Release.md) · [Launcher notes](Packaging/LauncherRelease.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)

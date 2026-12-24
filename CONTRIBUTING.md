@@ -8,6 +8,20 @@ Keep versions unchanged. Add a concise bullet to [the changelog](CHANGELOG.md) u
 
 Use Features, Fixes, Improvements, Performance, Breaking Changes, Removed, Security and Maintenance as applicable. Include migration steps for incompatible changes.
 
+## Pull requests and automated checks
+
+Create a branch from the latest `main` and open a pull request. Use Conventional Commits for every non-merge commit and the PR title. The title becomes the squash commit subject. Keep the branch current. The repository owner can merge a PR after the required checks pass without a second reviewer.
+
+- Windows CI builds the mod, launcher and installers. It runs offline network, Steam, relay, upgrade, repair and uninstall checks.
+- CodeQL scans C#, JavaScript, Python and GitHub Actions. Gitleaks checks secrets. Dependabot proposes NuGet and GitHub Actions updates in separate PRs.
+- The **Commit and changelog checks** workflow shows both Unreleased sections in the **Categorized changelog** job summary. Download the `changelog-draft` artifact or run `node .github/scripts/quality.mjs changelog` to generate `Output/CHANGELOG.md` locally with a full checkout and tags.
+
+Use `mod`, `launcher` or `shared` scopes to explicitly route a bullet. Other scopes use changed paths. Changes confined to repository infrastructure appear under both products. Use `feat`, `fix`, `perf`, `refactor`, `security`, `remove`, `docs` or `revert` for specific categories. Other types go under Maintenance. Breaking changes take priority. Handwritten notes take precedence over matching generated bullets.
+
+The draft compares first-parent history against the nearest reachable product tag on that history (`v*` for the mod and `setup-v*` for the launcher). Before the first release, the root import is covered by the handwritten notes. Keep source tags aligned with published builds. Review draft entries before publication, especially reverts and related changes. Generation does not commit files, change versions, create tags or publish releases.
+
+Run `node --test .github/scripts/quality.test.mjs` and `node .github/scripts/quality.mjs check` locally with Node.js 22 or newer and an up-to-date `origin/main`.
+
 ## Preparing a requested release
 
 1. Identify the previous published build of the same product and its source revision. Compare that revision through the release candidate against the pending bullets. Include changes made before changelog tracking began. Check the actual diff for reversions, duplicates and omissions. If the baseline is unknown, flag it before claiming complete coverage.

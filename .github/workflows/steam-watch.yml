@@ -1,0 +1,35 @@
+name: Watch The Long Dark updates
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_discord:
+        description: Send a Discord test only, without opening an issue
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: steam-public-build
+
+jobs:
+  watch:
+    if: github.repository == 'Legion64/FrostBound' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test .github/scripts/steam-watch.test.mjs
+      - name: Read public Steam branch
+        run: curl --fail --silent --show-error --retry 3 --max-time 25 https://api.steamcmd.net/v1/info/305620 -o "$RUNNER_TEMP/steam.json"
+      - name: Report previously unseen builds
+        run: node .github/scripts/steam-watch.mjs "$RUNNER_TEMP/steam.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_DISCORD: ${{ inputs.test_discord }}
+          STEAM_DISCORD_WEBHOOK: ${{ secrets.STEAM_DISCORD_WEBHOOK }}

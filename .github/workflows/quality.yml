@@ -20,7 +20,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: node --test .github/scripts/quality.test.mjs
+      - run: node --test .github/scripts/*.test.mjs
       - run: node .github/scripts/quality.mjs check
   changelog:
     name: Categorized changelog

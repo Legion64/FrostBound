@@ -2,22 +2,27 @@ param([string]$Compiler = "$PSScriptRoot\..\stage\inno673\tools\ISCC.exe")
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
 [void][Reflection.Assembly]::LoadFile("$pwd\Output\installed\FrostBound-Launcher.exe")
+$bundle = [Release]::Bundled()
+$bundle.Verify($bundle.ReadBundle())
+if ($bundle.Package.digest -ne "sha256:$((Get-FileHash "Output/FrostBound-$($bundle.tag_name.Substring(1))-Full-Windows-x64.exe").Hash)") {
+    throw 'Installed edition contains the wrong mod'
+}
 $data = [IO.File]::ReadAllBytes("$pwd\Output\FrostBound-Setup.exe")
 $digest = (Get-FileHash Output/FrostBound-Setup.exe).Hash.ToLowerInvariant()
 $asset = @{ name='FrostBound-Setup.exe'; size=$data.Length; digest="sha256:$digest" }
 $ignored = @(
     @{ tag_name='v99.0.0' }
-    @{ tag_name='setup-v99.0.0'; prerelease=$true }
-    @{ tag_name='setup-v99.0.1'; draft=$true }
-    @{ tag_name='setup-v99.0.2-beta' }
-    @{ tag_name='setup-v1.2.0' }
-    @{ tag_name="setup-v$([Release]::Display([Release]::LauncherVersion))"; prerelease=$true }
+    @{ tag_name='frostbound-v99.0.0'; prerelease=$true }
+    @{ tag_name='frostbound-v99.0.1'; draft=$true }
+    @{ tag_name='frostbound-v99.0.2-beta' }
+    @{ tag_name='frostbound-v1.2.0' }
+    @{ tag_name="frostbound-v$([Release]::Display([Release]::LauncherVersion))"; prerelease=$true }
 )
 if ([Release]::LauncherUpdate((ConvertTo-Json -InputObject $ignored))) { throw 'Unexpected update' }
 $list = $ignored + @(
-    @{ tag_name='setup-v0.1.0-alpha.9'; prerelease=$true; assets=@($asset) }
-    @{ tag_name='setup-v0.1.0-alpha.10'; prerelease=$true; assets=@($asset) }
-    @{ tag_name='setup-v0.1.0-alpha.8'; prerelease=$true; assets=@($asset) }
+    @{ tag_name='frostbound-v0.1.0-alpha.9'; prerelease=$true; assets=@($asset) }
+    @{ tag_name='frostbound-v0.1.0-alpha.10'; prerelease=$true; assets=@($asset) }
+    @{ tag_name='frostbound-v0.1.0-alpha.8'; prerelease=$true; assets=@($asset) }
 )
 $json = ConvertTo-Json -InputObject $list -Depth 5
 $update = [Release]::LauncherUpdate($json)

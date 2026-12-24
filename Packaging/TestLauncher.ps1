@@ -3,28 +3,25 @@ $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
 [void][Reflection.Assembly]::LoadFile("$pwd\Output\FrostBound-Launcher.exe")
 if ($Local) {
-    if ([Release]::LauncherUpdate('[]') -or [Release]::SelectAlpha('[]',$false)) { throw 'Empty feed returned an update' }
+    if ([Release]::LauncherUpdate('[]')) { throw 'Empty feed returned an update' }
     $portable = Get-Item Output/FrostBound-Launcher.exe
     $binary = [IO.File]::ReadAllBytes($portable.FullName)
     $package = @{ name=$portable.Name; size=$binary.Length; digest="sha256:$((Get-FileHash $portable.FullName).Hash.ToLowerInvariant())" }
     $setup = $package.Clone()
     $setup.name = 'FrostBound-Setup.exe'
-    $feed = @(@{ tag_name='setup-v0.99.0-alpha.1'; prerelease=$true; assets=@($package,$setup) })
+    $feed = @(@{ tag_name='frostbound-v0.99.0-alpha.1'; prerelease=$true; assets=@($package,$setup) })
     $update = [Release]::LauncherUpdate((ConvertTo-Json -InputObject $feed -Depth 5))
     if ($update.Package.name -cne $portable.Name) { throw 'Portable update selected the wrong file' }
     $update.Verify($binary)
     $feed[0].assets = @($setup)
     try { [Release]::LauncherUpdate((ConvertTo-Json -InputObject $feed -Depth 5)); throw 'Portable accepted setup' } catch [IO.InvalidDataException] {}
-    $version = (Get-Item Output/Release/FrostBoundClient.dll).VersionInfo.ProductVersion
-    $file = Get-Item "Output/FrostBound-$version-Full-Windows-x64.exe"
-    $data = [IO.File]::ReadAllBytes($file.FullName)
-    $asset = @{ name=$file.Name; size=$data.Length; digest="sha256:$((Get-FileHash $file.FullName).Hash.ToLowerInvariant())" }
-    $list = @(@{tag_name='v1.1.3'}, @{tag_name="v$version"; prerelease=$true; assets=@($asset)})
-    $release = [Release]::SelectAlpha((ConvertTo-Json -InputObject $list -Depth 5), $false)
-} else {
-    $release = [Release]::Latest().GetAwaiter().GetResult()
-    if (!$release) { throw 'No published mod alpha available' }
-    $data = $release.Download($null).GetAwaiter().GetResult()
+}
+$release = [Release]::Bundled()
+$data = $release.ReadBundle()
+$release.Verify($data)
+if ($Local) {
+    $file = Get-Item "Output/FrostBound-$($release.tag_name.Substring(1))-Full-Windows-x64.exe"
+    if ("sha256:$((Get-FileHash $file.FullName).Hash)" -ne $release.Package.digest) { throw "Bundled mod differs from build" }
 }
 Write-Output $release.tag_name
 Write-Output "Verified $($data.Length) bytes"
@@ -43,7 +40,6 @@ $form = [Activator]::CreateInstance($type,$true)
 try {
     $flags = [Reflection.BindingFlags]'NonPublic,Instance'
     $type.GetField('root',$flags).SetValue($form,$test)
-    $type.GetField('checkedMod',$flags).SetValue($form,$true)
     $type.GetField('latest',$flags).SetValue($form,$release)
     $render = $type.GetMethod('Render',$flags)
     $button = $type.GetField('install',$flags).GetValue($form)

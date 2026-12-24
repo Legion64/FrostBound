@@ -23,7 +23,7 @@ public sealed class Release
     public string tag_name;
     public bool draft, prerelease;
     public Asset[] assets;
-    const string SetupPrefix = "setup-v";
+    const string ReleasePrefix = "frostbound-v";
     public static readonly Version LauncherVersion = typeof(Release).Assembly.GetName().Version;
     public static string Display(Version v)
     {
@@ -33,7 +33,7 @@ public sealed class Release
     {
         get
         {
-            string value = tag_name.Substring(tag_name.StartsWith(SetupPrefix, StringComparison.Ordinal) ? SetupPrefix.Length : 1);
+            string value = tag_name.Substring(tag_name.StartsWith(ReleasePrefix, StringComparison.Ordinal) ? ReleasePrefix.Length : 1);
             return new Version(value.Replace("-alpha.", "."));
         }
     }
@@ -60,7 +60,21 @@ public sealed class Release
         return await request;
     }
 
-    public static Task<Release> Latest() { return FindAlpha(false); }
+    public static Release Bundled()
+    {
+        using (var reader = new StreamReader(typeof(Release).Assembly.GetManifestResourceStream("bundle")))
+            return new Release {
+                tag_name = "v" + reader.ReadLine(),
+                Package = new Asset { size = long.Parse(reader.ReadLine()), digest = reader.ReadLine() }
+            };
+    }
+
+    public byte[] ReadBundle()
+    {
+        using (var stream = typeof(Release).Assembly.GetManifestResourceStream("mod"))
+        using (var reader = new BinaryReader(stream))
+            return reader.ReadBytes(checked((int)stream.Length));
+    }
 
     void SelectPackage(string name)
     {
@@ -70,12 +84,10 @@ public sealed class Release
         if (Package == null) throw new InvalidDataException("Missing installer or SHA-256 digest.");
     }
 
-    public static Release LauncherUpdate(string json) { return SelectAlpha(json, true); }
-
-    public static Release SelectAlpha(string json, bool launcher)
+    public static Release LauncherUpdate(string json)
     {
         Release best = null;
-        string prefix = launcher ? SetupPrefix : "v";
+        const string prefix = ReleasePrefix;
         var serializer = new JavaScriptSerializer { MaxJsonLength = 8388608 };
         foreach (var r in serializer.Deserialize<Release[]>(json))
         {
@@ -83,24 +95,21 @@ public sealed class Release
             if (r == null || r.draft || !r.prerelease ||
                 !Regex.IsMatch(r.tag_name ?? "", "^" + prefix + @"0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.[1-9][0-9]*\z") ||
                 !Version.TryParse(r.tag_name.Substring(prefix.Length).Replace("-alpha.", "."), out version) ||
-                (launcher && version <= LauncherVersion) || (best != null && version <= best.Version)) continue;
+                version <= LauncherVersion || (best != null && version <= best.Version)) continue;
             best = r;
         }
-        if (best != null) best.SelectPackage(launcher ? LauncherAsset :
-            "FrostBound-" + Display(best.Version) + "-Full-Windows-x64.exe");
+        if (best != null) best.SelectPackage(LauncherAsset);
         return best;
     }
 
-    public static Task<Release> CheckLauncher() { return FindAlpha(true); }
-
-    static async Task<Release> FindAlpha(bool launcher)
+    public static async Task<Release> CheckLauncher()
     {
         using (var client = Client())
         {
             Release best = null;
             for (int page = 1; ; page++)
             {
-                var candidate = SelectAlpha(await Metadata(client, "/releases?per_page=100&page=" + page), launcher);
+                var candidate = LauncherUpdate(await Metadata(client, "/releases?per_page=100&page=" + page));
                 if (candidate != null && (best == null || candidate.Version > best.Version)) best = candidate;
                 if (!(client.ResponseHeaders["Link"] ?? "").Contains("rel=\"next\"")) return best;
             }
@@ -166,8 +175,8 @@ sealed partial class Launcher : Form
 {
     const string Key = @"HKEY_CURRENT_USER\Software\FrostBound\Launcher";
     string root;
-    Release latest;
-    bool busy, installing, checkedMod;
+    Release latest = Release.Bundled();
+    bool busy, installing, offline;
 #if INSTALLED
     string pendingSetup;
 #endif
@@ -317,8 +326,7 @@ sealed partial class Launcher : Form
         play.Width = ready ? 204 : 140;
         install.Width = ready ? 140 : 204;
         AcceptButton = valid ? (ready ? play : install) : select;
-        if (!busy) status = !checkedMod ? "Could not check GitHub for updates." :
-            latest == null ? "No mod alpha has been published yet." :
+        if (!busy) status = offline ? "Offline. Bundled installation and repair available." :
             !valid ? "Select your Steam game folder to get started." : local != null && local > latest.Version ? "" :
             local == null ? "Ready to install." : local < latest.Version ? "Update available. Close the game first." :
             complete ? "FrostBound is up to date." : "Incomplete installation. Choose Repair.";
@@ -334,19 +342,17 @@ sealed partial class Launcher : Form
         if (!manual) ShowFirstFrame();
         try
         {
-            var launcher = Release.CheckLauncher();
-            try { latest = await Release.Latest(); checkedMod = true; }
-            catch (Exception) { latest = null; checkedMod = false; }
             Release update;
-            try { update = await launcher; }
+            try { update = await Release.CheckLauncher(); offline = false; }
             catch (Exception ex) {
+                offline = true;
                 if (manual && !IsDisposed) MessageBox.Show(this, ex.Message, "Launcher update check failed");
                 return;
             }
             if (IsDisposed || update == null) return;
 #if INSTALLED
-            if (MessageBox.Show(this, "Update FrostBound Launcher from v" + Release.Display(Release.LauncherVersion) +
-                " to v" + Release.Display(update.Version) + "?\n\nThe launcher will restart. Your mod and settings will stay unchanged.",
+            if (MessageBox.Show(this, "Update FrostBound from v" + Release.Display(Release.LauncherVersion) +
+                " to v" + Release.Display(update.Version) + "?\n\nThe launcher will restart. Use Update after restart to apply any bundled mod changes.",
                 "Launcher update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
 #else
             string path;
@@ -421,20 +427,13 @@ sealed partial class Launcher : Form
             Text,MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         busy = true;
         Render();
-        progress = 0;
+        progress = -1;
+        installing = true;
+        status = "Verifying and installing bundled mod…";
         Invalidate();
-        status = "Downloading installer…";
         try
         {
-            byte[] data = await latest.Download(delegate(int percent) {
-                if (IsDisposed || installing) return;
-                progress = percent; Invalidate();
-                status = "Downloading installer… " + percent + "%";
-            });
-            if (IsDisposed) return;
-            installing = true;
-            status = "Verifying and installing…"; Invalidate();
-            await Task.Run(() => latest.Install(data,root));
+            await Task.Run(() => latest.Install(latest.ReadBundle(),root));
         }
         catch (Exception ex)
         {

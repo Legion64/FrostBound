@@ -33,10 +33,11 @@ export function render(head = 'HEAD') {
   const root = git('rev-list', '--first-parent', '--max-parents=0', head)
   const tags = new Map()
   for (const tag of git('tag', '--merged', head, '--sort=version:refname').split('\n')) {
-    if (!/^(setup-)?v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(tag)) continue
+    if (!/^(setup-|frostbound-)?v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(tag)) continue
     const id = git('rev-list', '-1', tag)
     const existing = tags.get(id) ?? {}
-    existing[tag.startsWith('setup-') ? 'Launcher' : 'Mod'] = tag
+    if (tag.startsWith('frostbound-')) existing.Launcher = existing.Mod = tag
+    else existing[tag.startsWith('setup-') ? 'Launcher' : 'Mod'] = tag
     tags.set(id, existing)
   }
   const history = git('rev-list', '--first-parent', head).split('\n')

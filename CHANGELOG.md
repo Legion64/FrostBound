@@ -1,0 +1,32 @@
+# FrostBound changelog
+
+## Mod — Unreleased
+
+### Features
+
+- Host Steam lobbies, use relay transport and share Steam Rich Presence.
+- Open the player list with Tab and room details with Insert.
+
+### Fixes
+
+- Avoid screenshot conflicts and remove the obsolete Relay Probe during installation.
+
+### Security
+
+- Generate a new connection key for each hosted session. Only admitted peers receive it.
+- Remove local user paths from model files and check commits, pull requests and release builds for secrets.
+
+### Breaking Changes
+
+- All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
+
+## Launcher — Unreleased
+
+### Features
+
+- Check Steam Relay status and manage independent mod and launcher updates.
+- Back up files and preserve shared dependencies during offline removal.
+
+### Fixes
+
+- Compare alpha builds numerically and exclude legacy stable packages.

@@ -1,0 +1,30 @@
+﻿FrostBound Relay Probe 0.1.1 | The Long Dark 2.61 Steam Windows x64 | MelonLoader 0.7.3
+
+Oyun kapalıyken FrostBoundRelayProbe.dll dosyasını TheLongDark/Mods klasörüne koy.
+Diğer dosyaları değiştirme. Kaldırmak için oyun kapalıyken yalnız bu DLL'i klasörden çıkar.
+Bu araç sadece test paketleri gönderir. FrostBound lobilerinde IP paylaşımı aynen devam eder.
+
+Tek bilgisayarda
+1. Oyunu Steam'den aç. Ana menüde kal. Normal lobi açma veya kayıt yükleme.
+2. Home ile paneli aç. SDR ready yazısı Steam'in relay ağına hazır olduğunu gösterir.
+3. F6 ile sanal dinleme soketini açıp kapat. Local listener OK yalnızca yerel başarıdır.
+
+İki bilgisayarda
+1. İki farklı Steam hesabı ve tercihen iki farklı internet bağlantısı kullanın.
+2. İkiniz de Home ile paneli açın. F7 kendi SteamID64 numaranızı panoya kopyalar.
+   Numaraları özel olarak paylaşın. Sonra herkes karşı tarafın 17 haneli numarasını kopyalasın.
+   Kimliğinizi gösteren ekran görüntülerini herkese açık paylaşmayın.
+3. Host F9'a bassın. Listening görününce diğer oyuncu 120 saniye içinde F10'a bassın.
+   İki oyunu da ön planda tutun. Home testi durdurur ve paneli kapatır.
+4. İki tarafta PASS SDR ve tercihen 5/5 bekleyin. RTT, küçük bir test mesajının uygulama
+   düzeyindeki gidiş dönüş süresidir. İlk doğrulanmış yanıt PASS üretir. POP, Steam relay kodudur.
+   Test bittiğinde bağlantı kapanır. Tekrar denemek için Home ile kapatıp yeniden açın.
+5. Hata halinde paneldeki durum ile MelonLoader/Latest.log içindeki FrostBound Relay Probe
+   satırlarını inceleyin. Numaraları ve diğer özel bilgileri paylaşmadan önce gizleyin.
+   SDR hazır değilse Steam bağlantısını kontrol edin. Timeout durumunda iki kimliği,
+   hostun önce başladığını ve her iki oyunun çalışmaya devam ettiğini kontrol edin.
+
+Test izolasyonu
+Yalnız Steam AppID 305620 ve sanal port 28764 kullanılır. Oyun kendi Steam oturumunu yönetir.
+Her iki uçta ICE bağlantı kurulmadan kapatılır. Relay doğrulanamazsa doğrudan UDP'ye geçilmez.
+Araç normal oyun paketlerini, sesli sohbeti, kayıtları veya Oracle lobi servisini taşımaz.

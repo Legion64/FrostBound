@@ -1,0 +1,281 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using static FrostBound.SteamNative;
+using Lobby = FrostBound.RoomTransport.Lobby;
+
+namespace FrostBound;
+
+// The game owns SteamAPI_Init, RunCallbacks and Shutdown. We only consume our
+// own async call handles and install a callback on our own listen socket.
+internal sealed unsafe class SteamRoom : IRoomNetwork
+{
+    const string Protocol = "frostbound-sdr-2";
+    const int Port = 28765;
+    const int Connected = 3;
+    const int Relayed = 16, Unauthenticated = 1, Unencrypted = 2;
+    static readonly ConcurrentQueue<uint> Pending = new();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate void StatusCallback(uint* evt);
+    static readonly StatusCallback Callback = evt => Pending.Enqueue(*evt);
+    static bool bound;
+    readonly nint mm, sockets, user, utils, network, client;
+    int pipe, pipeUser;
+    volatile bool cancelled;
+    readonly ulong me;
+    ulong lobby, owner;
+    volatile int players;
+    public ulong LobbyId => lobby;
+    public int Players => players;
+    uint listener;
+    long refresh;
+
+    static nint Resolve(string name, System.Reflection.Assembly assembly, DllImportSearchPath? path) =>
+        name == "steam_api64" ? GetModuleHandle("steam_api64.dll") : 0;
+
+    internal SteamRoom()
+    {
+        if (!bound)
+        {
+            nint dll = GetModuleHandle("steam_api64.dll");
+            if (dll == 0 || !Environment.Is64BitProcess) throw new ArgumentException("Launch The Long Dark through Steam.");
+            foreach (var method in typeof(SteamNative).GetMethods(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
+                if (Attribute.GetCustomAttribute(method, typeof(DllImportAttribute)) is DllImportAttribute a &&
+                    a.Value == "steam_api64" && !NativeLibrary.TryGetExport(dll, a.EntryPoint!, out _))
+                    throw new ArgumentException("Steam API unavailable: " + method.Name);
+            NativeLibrary.SetDllImportResolver(typeof(SteamNative).Assembly, Resolve);
+            bound = true;
+        }
+        user = SteamUser_v021();
+        var gameUtils = SteamUtils_v010();
+        sockets = SteamNetworkingSockets();
+        network = SteamNetworkingUtils();
+        if (user == 0 || gameUtils == 0 || sockets == 0 || network == 0 ||
+            GetAppID(gameUtils) != 305620 || BLoggedOn(user) == 0 || (me = GetSteamID(user)) == 0)
+            throw new ArgumentException("Sign in to Steam and launch The Long Dark.");
+        InitRelayNetworkAccess(network);
+
+        // Steamworks.NET consumes every completed call on the game's pipe,
+        // including calls it did not issue. Keep lobby calls and results together
+        // on a separate pipe. Networking sockets still use the game's session.
+        client = SteamClient();
+        try
+        {
+            if (client == 0 || (pipe = CreateSteamPipe(client)) == 0 ||
+                (pipeUser = ConnectToGlobalUser(client,pipe)) == 0)
+                throw new ArgumentException("Could not open the Steam lobby channel.");
+            mm = GetMatchmaking(client,pipeUser,pipe,"SteamMatchMaking009");
+            utils = GetUtils(client,pipe,"SteamUtils010");
+            if (mm == 0 || utils == 0 || GetAppID(utils) != 305620)
+                throw new ArgumentException("Steam lobby service unavailable.");
+        }
+        catch { Dispose(); throw; }
+    }
+
+    public void Cancel() => cancelled = true;
+
+    void WaitForRelay()
+    {
+        long until = Environment.TickCount64 + 15000;
+        while (GetRelayNetworkStatus(network, 0) != 100)
+        {
+            if (cancelled || Environment.TickCount64 >= until)
+                throw new IOException("Steam Relay unavailable. Check Steam and retry.");
+            Thread.Sleep(50);
+        }
+    }
+
+    // Steamworks Windows x64 call results (pack 8).
+    void Wait(ulong call, int callback, int size, byte* data)
+    {
+        if (call == 0) throw new IOException("Steam did not start the lobby request.");
+        long until = Environment.TickCount64 + 22000;
+        byte failed;
+        while (IsAPICallCompleted(utils, call, out failed) == 0)
+        {
+            if (cancelled || failed != 0 || Environment.TickCount64 >= until) throw new IOException("Steam lobby request timed out.");
+            Thread.Sleep(12);
+        }
+        if (failed != 0 || GetAPICallResult(utils, call, data, size, callback, out failed) == 0 || failed != 0)
+            throw new IOException($"Steam lobby request {callback} failed (reason {CallFailure(utils,call)}).");
+    }
+
+    string Data(ulong id, string key) => Marshal.PtrToStringUTF8(GetLobbyData(mm, id, key)) ?? "";
+    void Publish(string key, string value)
+    {
+        if (SetLobbyData(mm, lobby, key, value) == 0) throw new IOException("Steam could not publish the lobby.");
+    }
+
+    public Lobby[] List(string? code)
+    {
+        AddRequestLobbyListDistanceFilter(mm, 3); // worldwide
+        AddRequestLobbyListStringFilter(mm, "fb_protocol", Protocol, 0);
+        if (code != null) AddRequestLobbyListStringFilter(mm, "fb_code", code, 0);
+        AddRequestLobbyListResultCountFilter(mm, 32);
+        uint count = 0;
+        Wait(RequestLobbyList(mm), 510, 4, (byte*)&count);
+        var rows = new List<Lobby>();
+        for (int i = 0; i < Math.Min(count, 32u); ++i)
+        {
+            var id = GetLobbyByIndex(mm, i);
+            string room = Data(id, "fb_code");
+            if (id == 0 || Data(id, "fb_protocol") != Protocol || !RoomTransport.Valid(room) ||
+                (code != null && room != code) || !ulong.TryParse(Data(id, "fb_owner"), out var host) ||
+                host == 0 || host == me || !int.TryParse(Data(id, "fb_players"), out int players) ||
+                players < 1 || players > RoomTransport.Capacity) continue;
+            rows.Add(new Lobby(room, players, Data(id,"fb_locked") != "0",
+                RoomTransport.Title(Data(id,"fb_name")), id, host));
+        }
+        return rows.ToArray();
+    }
+
+    // ICE disabled at creation, before any address negotiation on either end.
+    static Option RelayOnly => new Option { Key = 104, Type = 1, Value = 0 };
+    public void Host(string code, string name, bool locked)
+    {
+        WaitForRelay();
+        Option* options = stackalloc Option[2];
+        options[0] = RelayOnly;
+        options[1] = new Option { Key = 201, Type = 5, Value = Marshal.GetFunctionPointerForDelegate(Callback).ToInt64() };
+        listener = CreateListenSocketP2P(sockets, Port, 2, options);
+        if (listener == 0) throw new IOException("Steam Relay listener unavailable.");
+        byte* result = stackalloc byte[16];
+        Wait(CreateLobby(mm, 2, RoomTransport.Capacity), 513, 16, result);
+        if (*(int*)result != 1 || (lobby = *(ulong*)(result + 8)) == 0)
+            throw new IOException($"Steam could not create a lobby (result {*(int*)result}).");
+        owner = me;
+        Publish("fb_owner", me.ToString());
+        Publish("fb_code", code);
+        Publish("fb_locked", locked ? "1" : "0");
+        Publish("fb_name", name.Length == 0 ? code : name);
+        Publish("fb_players", "1");
+        Publish("fb_protocol", Protocol);
+    }
+
+    public uint Join(Lobby row)
+    {
+        WaitForRelay();
+        byte* result = stackalloc byte[24];
+        Wait(JoinLobby(mm, row.Id), 504, 24, result);
+        if (*(uint*)(result + 16) != 1 || *(ulong*)result != row.Id)
+            throw new IOException("Steam lobby closed or full.");
+        lobby = row.Id;
+        players = Math.Clamp(row.Players + 1, 2, RoomTransport.Capacity);
+        owner = GetLobbyOwner(mm, lobby);
+        if (owner == 0 || owner == me || owner != row.Owner || Data(lobby, "fb_protocol") != Protocol ||
+            Data(lobby, "fb_code") != row.Code || Data(lobby, "fb_locked") != (row.Locked ? "1" : "0"))
+            throw new IOException("Lobby changed. Refresh the list.");
+        byte* identity = stackalloc byte[136];
+        new Span<byte>(identity,136).Clear();
+        SteamNetworkingIdentity_SetSteamID64(identity, owner);
+        Option option = RelayOnly;
+        uint link = ConnectP2P(sockets, identity, Port, 1, &option);
+        if (link == 0) throw new IOException("Steam Relay connection unavailable.");
+        return link;
+    }
+
+    bool Member(ulong id)
+    {
+        for (int i = GetNumLobbyMembers(mm, lobby) - 1; i >= 0; i--)
+            if (GetLobbyMemberByIndex(mm, lobby, i) == id) return true;
+        return false;
+    }
+
+    public void Maintain()
+    {
+        long now = Environment.TickCount64;
+        if (now < refresh) return;
+        refresh = now + 1000;
+        // Drain only unsolicited events on our pipe, after Wait has finished.
+        byte* message = stackalloc byte[24];
+        RunFrame(pipe);
+        for (int i = 0; i < 256 && NextCallback(pipe,message) != 0; ++i) FreeCallback(pipe);
+        ReleaseCurrentThreadMemory();
+        if (BLoggedOn(user) == 0 || GetLobbyOwner(mm, lobby) != owner)
+            throw new IOException("Steam lobby disconnected. Reopen the room.");
+        if (listener == 0 && int.TryParse(Data(lobby, "fb_players"), out int count) &&
+            count >= 2 && count <= RoomTransport.Capacity)
+            players = count;
+    }
+
+    public void Occupancy(int players) => Publish("fb_players", players.ToString());
+
+    public uint Accept(HashSet<ulong> peers, out ulong remote)
+    {
+        remote = 0;
+        Info info = default;
+        while (Pending.TryDequeue(out uint h))
+        {
+            if (GetConnectionInfo(sockets,h,&info) == 0 || info.Listener != listener || info.State != 1) continue;
+            remote = SteamNetworkingIdentity_GetSteamID64(info.Identity);
+            if (remote != 0 && remote != me && peers.Count < RoomTransport.Capacity-1 &&
+                !peers.Contains(remote) && Member(remote) && AcceptConnection(sockets,h) == 1) return h;
+            Close(h,RoomClose.Normal);
+        }
+        return 0;
+    }
+
+    public bool Ready(uint h, ulong remote)
+    {
+        Info info = default;
+        if (GetConnectionInfo(sockets,h,&info) == 0 || info.State is < 1 or > Connected)
+            throw new IOException((RoomClose)info.Reason switch
+            {
+                RoomClose.Password => "Password incorrect.",
+                RoomClose.Kick => "Kicked by the room owner.",
+                RoomClose.Ban => "Banned from this room.",
+                _ => $"Steam Relay disconnected ({info.Reason})."
+            });
+        if (info.State != Connected) return false;
+        if (SteamNetworkingIdentity_GetSteamID64(info.Identity) != remote ||
+            (info.Flags & (Relayed | Unauthenticated | Unencrypted)) != Relayed || info.RelayPop == 0)
+            throw new IOException("Steam could not verify the relay route.");
+        return true;
+    }
+
+    public void Send(uint h, ReadOnlySpan<byte> bytes, bool control)
+    {
+        fixed (byte* p = bytes)
+        {
+            // LiteNetLib already handles game delivery, ordering and retransmission.
+            int result = SendMessageToConnection(sockets,h,p,(uint)bytes.Length,control ? 8 : 1,0);
+            if (result != 1 && (control || result != 25)) throw new IOException($"Steam send failed ({result}).");
+        }
+    }
+
+    public int Read(uint h, Span<byte> buffer)
+    {
+        nint msg = 0;
+        int count = ReceiveMessagesOnConnection(sockets,h,&msg,1);
+        if (count < 0) throw new IOException("Steam receive failed.");
+        if (count == 0) return 0;
+        try
+        {
+            int n = Marshal.ReadInt32(msg,8);
+            if (n <= 0 || n > buffer.Length) throw new IOException("Invalid Steam packet.");
+            new ReadOnlySpan<byte>((void*)Marshal.ReadIntPtr(msg),n).CopyTo(buffer);
+            return n;
+        }
+        finally { SteamNetworkingMessage_t_Release(msg); }
+    }
+
+    public void Close(uint h, RoomClose reason) => CloseConnection(sockets,h,(int)reason,0,0);
+
+    public void CloseRoom()
+    {
+        if (listener != 0) CloseListenSocket(sockets,listener);
+        if (lobby != 0)
+        {
+            if (listener != 0) SetLobbyData(mm,lobby,"fb_protocol","closed");
+            LeaveLobby(mm,lobby);
+        }
+        ReleaseCurrentThreadMemory();
+    }
+
+    // Pipe creation and destruction belong on the main thread, outside worker lifetime.
+    public void Dispose()
+    {
+        if (pipeUser != 0) ReleaseUser(client,pipe,pipeUser);
+        if (pipe != 0) ReleaseSteamPipe(client,pipe);
+        pipeUser = pipe = 0;
+    }
+}

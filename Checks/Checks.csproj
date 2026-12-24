@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><Nullable>annotations</Nullable><UseAppHost>false</UseAppHost><CheckEolTargetFramework>false</CheckEolTargetFramework><OutputType>Exe</OutputType><TargetFramework>net6.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup>
+<Reference Include="FrostBoundServer"><HintPath>../Output/Release/FrostBoundServer.dll</HintPath></Reference>
+<Reference Include="LiteNetLib"><HintPath>../runtime/UserLibs/LiteNetLib.dll</HintPath></Reference>
+<Compile Include="../FrostBoundServer/PickupReservations.cs" Link="PickupReservations.cs" />
+<Compile Include="../FrostBoundClient/RoomTransport.cs" Link="RoomTransport.cs" />
+<Compile Include="../FrostBoundClient/Presence.cs" Link="Presence.cs" />
+<Compile Include="../FrostBoundClient/TransitionIdentity.cs" Link="TransitionIdentity.cs" />
+<Compile Include="../FrostBoundClient/RunCycle.cs" Link="RunCycle.cs" />
+<Compile Include="../FrostBoundClient/ExitSave.cs" Link="ExitSave.cs" />
+<Compile Include="../FrostBoundClient/WorkTiming.cs" Link="WorkTiming.cs" />
+</ItemGroup></Project>
+

@@ -1,0 +1,8 @@
+FrostBound • The Long Dark 2.61
+FrostBound is an independent fork of SkyCoop (Sky Co-op Reborn).
+Original mod by Filigrani & REDcat
+https://github.com/Filigrani/SkyCoop
+Base revision d141b5eb59c276231cf953429e85582a6fbdf5e0
+
+Copyright (c) 2021 Filigrani
+See LICENSE.txt for the MIT license and the other files in this directory for dependency licenses.

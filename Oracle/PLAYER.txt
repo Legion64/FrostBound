@@ -1,0 +1,36 @@
+FrostBound • Multiplayer lobbies
+The Long Dark 2.61 • Steam • Windows x64 • Survival
+
+INSTALLATION
+
+1. Close the game. Back up your saves and ServerSaves folder outside the game
+   directory. Run the full FrostBound installer and select tld.exe. Everyone
+   needs the same release. No room file or shared group key is required.
+
+HOSTING AND JOINING
+
+2. Open Survival > FrostBound > Host. Choose Public or Password protected.
+   Use a unique password of 8-32 characters. Create or load a world. Both
+   options publish the world name, code, access mode and occupancy.
+3. Guests choose Join, then select a lobby or enter the code. Use Refresh
+   to update the list. The limit is eight people including the host.
+4. Insert shows your code and connection details. Steam must be online.
+   Steam Relay ready means the host is waiting. The relay count shows
+   authenticated remote links. If relay access fails, reconnect through Steam.
+5. Closing the host game ends the session. Returning to the main menu can
+   leave the server running. Select Shut down server in the FrostBound menu
+   to close the room. Each server start generates a new code.
+
+Press Tab with chat closed for the player list. Press Enter to open chat, type TP followed by
+a player name, and press Enter to teleport. Use Up and Down to select a
+suggestion, Tab to complete it, or Esc to cancel.
+
+PRIVACY
+
+Steam Rich Presence shares your current multiplayer region and the room
+occupancy with friends. Your room code and password stay out of the status.
+
+Steam handles discovery and relays remote game packets. Steam identities
+may be visible to other lobby members. No port forwarding is required.
+Use a separate password for each session. Avoid sensitive names or chat.
+Back up saves before playing with people you do not know.

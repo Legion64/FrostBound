@@ -1,0 +1,37 @@
+{
+    "LocalizationID": "GAMEPLAY_Sandbox",
+	"Maps":[], 
+	"Knockdowns": false,
+    "PVP": false,
+    "StartingGear":[],
+	"Time": 0,
+	"HUDMode": "",
+	"DeathPacks": true,
+	"Respawns": 1,
+	"Clothing": true,
+	"CanDropItems": true,
+	"CanUseContainers": true,
+    "CanUseMap": true,
+    "AdvancedSpawnPoints": false,
+	"Fatigue": true,
+	"Hunger": true,
+	"Thirst": true,
+	"Cold": true,
+	"CanUseBeds": true,
+	"CanStartFire": true,
+	"CanUseTransitions": true,
+	"SceneUnload": "on",
+	"Weather": true,
+	"CanCraft": true,
+	"GearSpawns": [
+	    "GearSpawns/Sandbox",
+		"GearSpawns/TLDev"
+	],
+	"DupeLists": [
+	    "DupeLists/Naratives",
+		"DupeLists/Special"
+	],
+	"AnimalSpawns": [
+	    "WildlifeSpawns/Sandbox"
+	]		
+}

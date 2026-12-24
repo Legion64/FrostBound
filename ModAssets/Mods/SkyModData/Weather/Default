@@ -1,0 +1,412 @@
+{
+  "Types": [
+    {
+      "Type": "DenseFog",
+      "DurationMin": 1.8,
+      "DurationMax": 4.5,
+      "TransitionMin": 0.3,
+      "TransitionMax": 0.3,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 10.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 60.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 40.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 60.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 10.0
+        }
+      ]
+    },
+    {
+      "Type": "LightSnow",
+      "DurationMin": 2.0,
+      "DurationMax": 4.0,
+      "TransitionMin": 0.1,
+      "TransitionMax": 0.6,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 10.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 60.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 50.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 50.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 30.0
+        }
+      ]
+    },
+    {
+      "Type": "HeavySnow",
+      "DurationMin": 2.8,
+      "DurationMax": 5.5,
+      "TransitionMin": 0.3,
+      "TransitionMax": 0.55,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 0.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 0.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 0.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 0.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 0.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 0.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 0.0
+        }
+      ]
+    },
+    {
+      "Type": "PartlyCloudy",
+      "DurationMin": 2.0,
+      "DurationMax": 5.0,
+      "TransitionMin": 0.3,
+      "TransitionMax": 0.3,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 30.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 60.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 40.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 60.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 30.0
+        }
+      ]
+    },
+    {
+      "Type": "Clear",
+      "DurationMin": 2.0,
+      "DurationMax": 4.0,
+      "TransitionMin": 0.1,
+      "TransitionMax": 0.25,
+      "StageTransitions": 0.0,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 20.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 30.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 20.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 90.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 40.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 30.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 20.0
+        }
+      ]
+    },
+    {
+      "Type": "Cloudy",
+      "DurationMin": 1.0,
+      "DurationMax": 3.0,
+      "TransitionMin": 0.3,
+      "TransitionMax": 0.3,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 20.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 50.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 40.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 50.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 50.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 50.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 30.0
+        }
+      ]
+    },
+    {
+      "Type": "LightFog",
+      "DurationMin": 2.0,
+      "DurationMax": 4.0,
+      "TransitionMin": 0.3,
+      "TransitionMax": 0.3,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 50.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 50.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 30.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 50.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 50.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 10.0
+        }
+      ]
+    },
+    {
+      "Type": "Blizzard",
+      "DurationMin": 3.2,
+      "DurationMax": 8.4,
+      "TransitionMin": 0.4,
+      "TransitionMax": 0.7,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 0.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 50.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 20.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 80.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 50.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 50.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 0.0
+        }
+      ]
+    },
+    {
+      "Type": "ClearAurora",
+      "DurationMin": 5.0,
+      "DurationMax": 9.0,
+      "TransitionMin": 0.1,
+      "TransitionMax": 0.25,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 10.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 40.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 20.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 40.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 40.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 40.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 10.0
+        }
+      ]
+    },
+    {
+      "Type": "ToxicFog",
+      "DurationMin": 1.0,
+      "DurationMax": 5.0,
+      "TransitionMin": 0.5,
+      "TransitionMax": 0.5,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 0.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 0.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 0.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 0.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 0.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 0.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 0.0
+        }
+      ]
+    },
+   {
+      "Type": "ElectrostaticFog",
+      "DurationMin": 4.0,
+      "DurationMax": 8.0,
+      "TransitionMin": 0.1,
+      "TransitionMax": 0.1,
+      "Weights": [
+        {
+          "Type": "DenseFog",
+          "Weight": 10.0
+        },
+        {
+          "Type": "LightSnow",
+          "Weight": 60.0
+        },
+        {
+          "Type": "HeavySnow",
+          "Weight": 40.0
+        },
+        {
+          "Type": "Clear",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Cloudy",
+          "Weight": 60.0
+        },
+        {
+          "Type": "LightFog",
+          "Weight": 60.0
+        },
+        {
+          "Type": "Blizzard",
+          "Weight": 10.0
+        }
+      ]
+    }
+  ]
+}

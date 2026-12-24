@@ -1,0 +1,31 @@
+FrostBound 0.1.0-alpha.1 • The Long Dark 2.61 Steam Windows x64
+Original SkyCoop by Filigrani & REDcat, MIT copyright (c) 2021 Filigrani
+https://github.com/Filigrani/SkyCoop/tree/d141b5eb59c276231cf953429e85582a6fbdf5e0
+
+Run in Windows PowerShell with the .NET 10 SDK installed, from the repository root.
+
+    ./Packaging/Build.ps1
+
+The full EXE in Output includes the runtime, licenses, mod data and both DLLs.
+Packaging verifies a clean install, a legacy upgrade, backups and file integrity.
+Steam handles discovery and remote transport. No separate broker is required.
+
+For a code-only build, run dotnet build FrostBoundClient -c Release.
+NuGet may report compatibility warnings for net6.0, Microsoft.Bcl and Il2CppInterop.
+
+For local tests start with a fresh runtime folder and run
+
+    Expand-Archive Packaging/Runtime.zip runtime
+    Copy-Item ModAssets/Mods/* runtime/Mods -Recurse
+    Copy-Item Output/Release/FrostBound*.dll runtime/Mods
+    dotnet build Checks
+    ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Debug/net6.0/Checks.dll
+
+    ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Debug/net6.0/Checks.dll steam
+
+The second run simulates Steam and uses real loopback sockets and LiteNetLib.
+Before releasing, verify discovery and relay routing on two separate Steam
+accounts. Test both access modes, wrong passwords, chat, disconnects and
+shutdown. Check Insert for the relay count on both devices. Confirm no direct
+peer packets or old broker traffic. Check permission to use the game's Steam
+services before distribution.

@@ -2,6 +2,10 @@
 
 ## Mod — Unreleased
 
+### Maintenance
+
+- Automate Windows tests, security scans, commit checks and changelog drafts.
+
 ### Features
 
 - Host Steam lobbies, use relay transport and share Steam Rich Presence.
@@ -21,6 +25,10 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+### Maintenance
+
+- Automate Windows tests, security scans, commit checks and changelog drafts.
 
 ### Features
 

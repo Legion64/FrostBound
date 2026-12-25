@@ -40,9 +40,9 @@ sealed class VirtualPlayer : IDisposable
         this.name = name;
         var listener = new EventBasedNetListener();
         client = new NetManager(listener) { IPv6Enabled = false, MtuOverride = 1120 };
-        listener.NetworkReceiveEvent += (_, reader, _, _) =>
+        listener.NetworkReceiveEvent += (_, reader, _, delivery) =>
         {
-            try { Receive(reader); }
+            try { Receive(reader, delivery); }
             finally { reader.Recycle(); }
         };
     }
@@ -101,7 +101,7 @@ sealed class VirtualPlayer : IDisposable
         return true;
     }
 
-    void Receive(NetDataReader reader)
+    void Receive(NetDataReader reader, DeliveryMethod delivery)
     {
         switch ((Packet.Type)reader.GetInt())
         {
@@ -123,6 +123,7 @@ sealed class VirtualPlayer : IDisposable
                     position => Send(Packet.Type.ClientPosition, w => w.Put(position)));
                 break;
             case Packet.Type.Roster:
+                Check(delivery == DeliveryMethod.ReliableOrdered, "reliable ordered roster reply");
                 RosterReplies++;
                 Roster = reader.GetInt();
                 for (int i = 0; i < Roster; i++)

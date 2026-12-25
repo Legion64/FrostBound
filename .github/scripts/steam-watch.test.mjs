@@ -37,7 +37,10 @@ test('retry delivery using the existing issue, then stay silent', async () => {
   }
   const data = response('123')
   await assert.rejects(checkBuild(data, gh, async () => { throw Error('offline') }), /offline/)
-  await checkBuild(data, gh, m => assert.match(m, /issues\/42/))
+  const delivered = []
+  await checkBuild(data, gh, message => delivered.push(message))
+  assert.equal(delivered.length, 1)
+  assert.match(delivered[0], /issues\/42/)
   assert.match(await checkBuild(data, gh, assert.fail), /Already/)
   assert.equal(created, 1)
 })

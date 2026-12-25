@@ -32,6 +32,8 @@ static class RegressionTests
         Check(WorkTiming.Calculate(1, 3, 0, false).ExtraHours(3) > .98f,
             "native timer matching the server rate still charges solo costs");
         Check(WorkTiming.Calculate(0, 0, 0, false) == default, "ignore inactive work timers");
+        Check(WorkTiming.Calculate(0, 2, 0, false) == default &&
+              WorkTiming.Calculate(1, 0, 0, false) == default, "require both work cost and duration");
     }
 
     public static void ClothingPackets()
@@ -197,7 +199,10 @@ static class RegressionTests
     public static void Reservations()
     {
         var p=new PickupReservations();
+        Check(p.Reserve(1,"a","")==null,"reject empty gear IDs");
         var id=p.Reserve(1,"a","coat");
+        Check(p.Reserve(2,"b","coat")!=null && p.Reserve(2,"a","boots")!=null,
+            "allow independent pickups across scenes and items");
         Check(id!=null && p.Reserve(2,"a","coat")==null,"exclusive pickup");
         Check(!p.Complete(2,"a",id,out _) && !p.Complete(1,"b",id,out _) && p.Complete(1,"a",id,out var guid) && guid=="coat" && !p.Complete(1,"a",id,out _),"single valid confirmation");
         id=p.Reserve(1,"a","coat");

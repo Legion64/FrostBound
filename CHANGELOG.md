@@ -2,6 +2,10 @@
 
 ## Mod — Unreleased
 
+### Maintenance
+
+- Windows CI now measures how often integration, relay, packaging and repository tests catch deliberate faults.
+
 ## Mod — [0.1.2-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.2-alpha.1) — 2026-12-25
 
 ### Performance
@@ -61,6 +65,10 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+### Maintenance
+
+- Windows CI checks that launcher tests catch deliberate faults in package selection, relay status, updates and removal.
 
 ## Launcher — [0.1.2-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.2-alpha.1) — 2026-12-25
 

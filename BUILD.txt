@@ -25,6 +25,27 @@ to the last command to narrow the run, for example Inventory, Steam or
 Network.RosterAndTeleport. Results go to Output/integration-results.xml.
 The Steam suite simulates Steam and uses real loopback sockets and LiteNetLib.
 
+After preparing the runtime above, run the same mutation check as Windows CI
+from the repository root with PowerShell 7. The full run also needs Windows
+PowerShell, Git, Node.js 22 or newer and Inno Setup 6. Use -Compiler to
+specify ISCC.exe if it is outside the default installation and PATH.
+
+    pwsh -NoProfile -File ./Checks/Mutation.ps1
+
+The check runs all scenarios in Checks/Program.cs, RelayProbe,
+packaging, launcher tests and both Node.js test suites. Use -IntegrationOnly
+to run just the integration scenarios. Tests run against clean copies first,
+then against one deliberate change at a time. Windows CI requires at least
+90% of all listed mutations to be caught. Output/mutation-results.md lists
+the overall score, group scores, integration coverage and each replacement.
+
+Add at least one entry to $cases in Checks/Mutation.ps1 per new scenario.
+Specify the production file name without .cs, the exact scenario name, a
+unique source fragment and its replacement. Missing or obsolete mappings,
+stale replacements, build errors and missing results fail the check. Register
+other suites in Checks/ToolMutations.ps1 with their commands and expected
+failure patterns. Packaging tests rebuild in a disposable Output subfolder.
+
 Before releasing, verify discovery and relay routing on two separate Steam
 accounts. Test both access modes, wrong passwords, chat, disconnects and
 shutdown. Check Insert for the relay count on both devices. Confirm no direct

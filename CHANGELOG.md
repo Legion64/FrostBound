@@ -2,6 +2,11 @@
 
 ## Mod — Unreleased
 
+### Performance
+
+- Load the main asset bundle alongside startup patches and skip rebuilding patched methods when the game exits.
+- Reuse matching Harmony delegate types during startup to reduce loading time and temporary memory allocations.
+
 ### Fixes
 
 - Prevent cursor flicker while the host uses the Tab player list.

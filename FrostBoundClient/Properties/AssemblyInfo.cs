@@ -10,6 +10,7 @@ using System.Reflection;
 [assembly: AssemblyFileVersion("0.1.1.1")]
 [assembly: AssemblyInformationalVersion(BuildInfo.ModVersion)]
 [assembly: MelonInfo(typeof(FrostBound.ModMain), BuildInfo.ModName, BuildInfo.ModVersion, BuildInfo.ModName)]
+[assembly: HarmonyDontPatchAll]
 
 //This tells MelonLoader that the mod is only for The Long Dark.
 [assembly: MelonGame("Hinterland", "TheLongDark")]

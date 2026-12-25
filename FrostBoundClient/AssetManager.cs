@@ -21,38 +21,25 @@ namespace FrostBound
         public static GameObject s_PistolBulletPrefab = null;
         public static GameObject s_RevolverBulletPrefab = null;
 
-        public static AssetBundle LoadAssetBundle(string name)
+        internal static AssetBundleCreateRequest? BeginMainBundleLoad() =>
+            s_MainBundle == null ? AssetBundle.LoadFromFileAsync(Path.GetFullPath(s_MainBundlePath)) : null;
+
+        internal static void PreloadMainBundle(AssetBundleCreateRequest? request)
         {
-            using (FileStream? stream = new FileStream(name, FileMode.Open))
+            if (s_MainBundle != null) return;
+            var bundle = request?.assetBundle;
+            if (bundle == null)
             {
-                MemoryStream? memory = new((int)stream.Length);
-                stream!.CopyTo(memory);
-
-                Il2CppSystem.IO.MemoryStream memoryStream = new(memory.ToArray());
-                AssetBundle bundle = AssetBundle.LoadFromStream(memoryStream);
-
-                return bundle;
+                var data = Il2CppSystem.IO.File.ReadAllBytes(Path.GetFullPath(s_MainBundlePath));
+                bundle = AssetBundle.LoadFromStream(new Il2CppSystem.IO.MemoryStream(data));
             }
-        }
-
-        public static void PreloadMainBundle()
-        {
-            if(s_MainBundle == null)
+            if (bundle == null)
             {
-                //s_MainBundle = AssetBundle.LoadFromFile(s_MainBundlePath);
-                s_MainBundle = LoadAssetBundle(s_MainBundlePath);
-
-                if (s_MainBundle == null)
-                {
-                    Logger.Log(ConsoleColor.Red,"Have problems with loading main asset bundle!");
-                } else
-                {
-                    Logger.Log(ConsoleColor.Blue, "Main Asset Bundle is loaded.");
-                }
+                Logger.Log(ConsoleColor.Red, "Failed to load the main asset bundle.");
+                return;
             }
-            //DumpAddressablesContent();
-            //DumpPrefabsList();
-            //DumpScenes();
+            s_MainBundle = bundle;
+            Logger.Log(ConsoleColor.Blue, "Main Asset Bundle is loaded.");
         }
 
         public static T GetAssetFromGame<T>(string AssetName) where T : UnityEngine.Object

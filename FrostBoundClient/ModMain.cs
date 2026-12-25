@@ -82,10 +82,14 @@ namespace FrostBound
         [Obsolete]
         public override void OnApplicationStart()
         {
+            var bundle = AssetManager.BeginMainBundleLoad();
+            GamePatches.Install();
             Comps.RegisterComponents();
-            AssetManager.PreloadMainBundle();
+            AssetManager.PreloadMainBundle(bundle);
             WeaponsManager.InitDescriptors();
         }
+
+        public override void OnDeinitializeMelon() => GamePatches.Unload();
 
         [Obsolete]
         public override void OnApplicationQuit()

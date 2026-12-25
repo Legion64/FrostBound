@@ -2,6 +2,8 @@
 
 ## Mod — Unreleased
 
+## Mod — [0.2.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.2.0-alpha.1) — 2026-12-25
+
 ### Breaking Changes
 
 - Multiplayer packets have changed. Hosts and guests must all update to 0.2.0-alpha.1 before playing together.
@@ -93,6 +95,8 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+## Launcher — [0.2.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.2.0-alpha.1) — 2026-12-25
 
 ### Maintenance
 

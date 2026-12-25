@@ -32,7 +32,7 @@ specify ISCC.exe if it is outside the default installation and PATH.
 
     pwsh -NoProfile -File ./Checks/Mutation.ps1
 
-The check runs all scenarios in Checks/Program.cs, RelayProbe,
+The check runs all scenarios in Checks/Program.cs, localization, RelayProbe,
 packaging, launcher tests and both Node.js test suites. Use -IntegrationOnly
 to run just the integration scenarios. Tests run against clean copies first,
 then against one deliberate change at a time. Windows CI requires at least

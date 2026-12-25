@@ -18,7 +18,6 @@ namespace FrostBound
         public static Server Server;
         public static Client Client;
         public static ClientVoice ClientVoice;
-        public static bool s_MapEditor = false;
 
         public static bool s_ModBooted = false;
         public static bool s_MenuEverLoaded = false;
@@ -72,7 +71,7 @@ namespace FrostBound
 
         public static bool IsMultiplayer()
         {
-            if(MenuHook.s_CurrenetMenuOverride != MenuHook.SandboxMenuOverride.Original || (Client != null && Client.m_IsReady) || s_MapEditor)
+            if(MenuHook.s_CurrenetMenuOverride != MenuHook.SandboxMenuOverride.Original || (Client != null && Client.m_IsReady))
             {
                 return true;
             }
@@ -119,7 +118,6 @@ namespace FrostBound
         public override void OnLevelWasInitialized(int level)
         {
             MeleeManager.ReintilizeViewModels();
-            GameModeHUD.Reintilize();
             //AssetManager.DumpLocalizationKeysList();
         }
 
@@ -137,7 +135,6 @@ namespace FrostBound
 
         public override void OnGUI()
         {
-            DebugGUI.Render();
             WorkHook.DrawBreakdown();
             RoomMenu.Draw();
             PlayerPanel.Draw();
@@ -182,7 +179,7 @@ namespace FrostBound
                 if (Server != null && Server.SaveWarningPending && IsGameplayScene())
                 {
                     Server.SaveWarningPending = false;
-                    HUDMessage.AddMessage("FrostBound: Save failed! Check free disk space and logs.", true, true);
+                    HUDMessage.AddMessage(ModText.Get("FrostBound: Save failed! Check free disk space and logs."), true, true);
                 }
             }
 
@@ -255,11 +252,6 @@ namespace FrostBound
                     }
                 }
 
-                if (InputManager.GetReloadPressed(InputManager.m_CurrentContext))
-                {
-                    MeleeManager.OnFishStartTalking();
-                }
-
                 MeleeManager.Update();
 
                 if (CanvasUI.s_SpeakingIndicator)
@@ -314,11 +306,6 @@ namespace FrostBound
                 return false;
             }
             return true;
-        }
-
-        public static void ChangeMap()
-        {
-            ChangeMap(Client.m_Config.m_SceneToSpawn);
         }
 
         public static void ChangeMap(string Scene)

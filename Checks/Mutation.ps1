@@ -43,6 +43,7 @@ $cases = @(
     @('ServerHandle', 'Inventory.ConcurrentPickup', 'server.Pickups.Reserve(client.Id, scene, guid)', 'server.Pickups.Reserve(client.Id, scene, guid + client.Id)'),
     @('Server', 'Inventory.DisconnectAndRejoin', 'Pickups.Cancel(peer.Id);', ''),
     @('PlayerCommands', 'Network.RosterAndTeleport', 'p.m_PlayerName.Equals(name, StringComparison.OrdinalIgnoreCase)', 'p.m_PlayerName.Equals(name, StringComparison.Ordinal)'),
+    @('DataStr', 'Network.SandboxPve', 'Inst.m_PVP = PVP;', 'Inst.m_PVP = !PVP;'),
     @('TransitionIdentity', 'Network.CabinTeleport', 'direct = true;', 'direct = false;'),
     @('PlayerCommands', 'Network.RegionTeleport', 'w.Put(target.m_Scene);', 'w.Put(me.m_Scene);'),
     @('HeldGear', 'Network.FlareLight', 'next == previous', 'next.Name == previous.Name'),
@@ -50,6 +51,8 @@ $cases = @(
     @('PlayerCommands', 'Network.ReliableDelivery', "w.Put(connection.Peer.RoundTripTime);`n        peer.Send(w, DeliveryMethod.ReliableOrdered);", "w.Put(connection.Peer.RoundTripTime);`n        peer.Send(w, DeliveryMethod.Unreliable);"),
     @('WorkTiming', 'Time.BreakdownDisplay', 'SecondsLeft % 60', 'SecondsLeft / 60'),
     @('Timeline', 'Time.SharedSleep', 'TimeScale = DataStr.c_SpeedUpTimeScale;', 'TimeScale = 1;'),
+    @('SteamInvite', 'Steam.Invites', 'players < RoomTransport.Capacity', 'players <= RoomTransport.Capacity'),
+    @('SteamInvite', 'Steam.InviteResolution', 'row.Id == id', 'row.Id != id'),
     @('RoomTransport', 'Steam.Room', 'code.Replace("-", "")', 'code')
 )
 

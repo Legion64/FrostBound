@@ -45,11 +45,6 @@ namespace FrostBoundServer
         public NetManager m_Instance;
         public bool m_IsReady = false;
         public ServerVoice m_VoiceServer = null;
-        public int m_PendingGameModeOverTimer = 0;
-        public string m_NextMapName = "";
-        public string m_NextGameModeName = "";
-        public List<DataStr.MinimalPlayersAndGameMode> m_AvailableGameModes = new List<DataStr.MinimalPlayersAndGameMode>();
-        public bool m_TimePaused = false;
 
         // Data Sync Instances
         public PlayersDataManager m_PlayersData;
@@ -110,18 +105,8 @@ namespace FrostBoundServer
             { (int)Packet.Type.ClientFinishInteract, ServerHandle.ClientFinishInteract },
             { (int)Packet.Type.ClientSetInteraction, ServerHandle.ClientSetInteraction },
             { (int)Packet.Type.ClientContainerStateUpdated, ServerHandle.ClientContainerStateUpdated },
-            { (int)Packet.Type.ClientCardGameAction, ServerHandle.ClientCardGameAction },
-            { (int)Packet.Type.ClientFishTalk, ServerHandle.ClientFishTalk },
-            { (int)Packet.Type.ClientGetTier, ServerHandle.ClientGetTier },
             { (int)Packet.Type.ClientSV_CMD, ServerHandle.ClientSV_CMD },
-            { (int)Packet.Type.ClientSquadHealth, ServerHandle.ClientSquadHealth },
             { (int)Packet.Type.ClientTilt, ServerHandle.ClientTilt },
-            { (int)Packet.Type.ClientRequestPresent, ServerHandle.ClientRequestPresent },
-            { (int)Packet.Type.ClientRequestNewSquad, ServerHandle.ClientRequestNewSquad },
-            { (int)Packet.Type.ClientRequestLeaveSquad, ServerHandle.ClientRequestLeaveSquad },
-            { (int)Packet.Type.ClientInviteToSquad, ServerHandle.ClientInviteToSquad },
-            { (int)Packet.Type.ClientAcceptInviteToSquad, ServerHandle.ClientAcceptInviteToSquad },
-            { (int)Packet.Type.ClientRefuseJoinToSquad, ServerHandle.ClientRefuseJoinToSquad },
             { (int)Packet.Type.ClientBloodLosses, ServerHandle.ClientBloodLosses },
             { (int)Packet.Type.ClientReviveRequest, ServerHandle.ClientReviveRequest },
             { (int)Packet.Type.Roster, PlayerCommands.Roster },
@@ -180,10 +165,6 @@ namespace FrostBoundServer
                 m_Weather = new WeatherManager(this, saveData.Weather);
                 m_Config.m_ExperienceMode = saveData.ExperienceMode;
 
-                if(!string.IsNullOrEmpty(saveData.GameMode))
-                {
-                    m_Config.m_GameMode = saveData.GameMode;
-                }
                 if (!string.IsNullOrEmpty(saveData.ServerName))
                 {
                     m_Config.m_ServerName = saveData.ServerName;
@@ -201,7 +182,6 @@ namespace FrostBoundServer
 
             s_NextSecondCall = DateTime.UtcNow.AddSeconds(1);
             LootTableManager.Load();
-            m_AvailableGameModes = FilesManager.GetGameModesList();
         }
 
         public class SaveData
@@ -240,24 +220,6 @@ namespace FrostBoundServer
             bool ok = FilesManager.SaveServerToFile(data, this) & m_ScenesData.SaveAllToFile();
             if (!ok) SaveWarningPending = true;
             return ok;
-        }
-
-        public string GetGameModeForPlayersCount(string CurrentGameModeName, int PlayersCount)
-        {
-            DataStr.MinimalPlayersAndGameMode CurrentGameMode = null;
-            foreach (DataStr.MinimalPlayersAndGameMode GameMode in m_AvailableGameModes)
-            {
-                if(GameMode.GameModeName == CurrentGameModeName)
-                {
-                    CurrentGameMode = GameMode;
-                    break;
-                }
-            }
-            if(CurrentGameMode == null)
-            {
-                // TODO Sort DataStr.MinimalPlayersAndGameMode by MinimalPlayersCount.
-            }
-            return null;
         }
 
         public List<int> GetClientsIndexs()
@@ -328,7 +290,6 @@ namespace FrostBoundServer
             if(DateTime.UtcNow >= s_NextSecondCall)
             {
                 s_NextSecondCall = DateTime.UtcNow.AddSeconds(1);
-                EverySecond();
                 m_Timeline.UpdateEverySecond();
                 m_ScenesData.UpdateEverySecond();
 
@@ -435,284 +396,15 @@ namespace FrostBoundServer
             return Buffer.ToArray();
         }
 
-        public string GetNextMapName()
-        {
-            return m_NextMapName;
-        }
-
-        public string GetNextGameModeName()
-        {
-            return m_NextGameModeName;
-        }
-
         public bool CanRespawn()
         {
             return m_Rules != null && m_Rules.m_Respawns != 0;
         }
 
-        public void ForceToOver()
-        {
-            m_Rules.m_Time = 1;
-        }
-
-        public void ForceNextZone(bool withtime = false)
-        {
-            m_ScenesData.ForceNextZone(withtime);
-        }
-
-        public void ForceZoneNoDamage()
-        {
-            m_ScenesData.ForceZoneNoDamage();
-        }
-
-        public void ZoneRestart()
-        {
-            m_ScenesData.ZoneRestart();
-        }
-
-        public void OnPlayersCountChanged()
-        {
-            List<NetPeer> peers = new List<NetPeer>();
-            m_Instance.GetConnectedPeers(peers);
-
-            if (m_Rules.m_HUDMode == "Lobby")
-            {
-                if (peers.Count > 1)
-                {
-                    if (m_Rules.m_Time == 0)
-                    {
-                        m_Rules.m_Time = 180;
-                        ServerSend.SendTimerPrefix("GAMEPLAY_GameStartsIn", this);
-                        ServerSend.ClientGameModeTimer(m_Rules.m_Time, this);
-                    }
-                }
-                else
-                {
-                    m_Rules.m_Time = 0;
-                    ServerSend.SendTimerPrefix("GAMEPLAY_NeedMorePlayers", this);
-                    ServerSend.ClientGameModeTimer(0, this);
-                }
-                foreach (NetPeer Client in peers)
-                {
-                    ServerSend.SendHUDSideBarUpdate(Client, 2, m_PlayersData.GetPlayersString(), this);
-                }
-            }
-            else if(m_Rules.m_HUDMode == "Shrink")
-            {
-                foreach (NetPeer Client in peers)
-                {
-                    ServerSend.SendHUDSideBarUpdate(Client, 1, m_PlayersData.GetShrinkModeString(), this);
-                }
-            }
-        }
-
-        public void EverySecond()
-        {
-            //FrostBoundServer.Logger.Log("EverySecond");
-            if(m_Rules != null)
-            {
-                if(m_Rules.m_Time > 0)
-                {
-                    if(!m_TimePaused)
-                    {
-                        m_Rules.m_Time = m_Rules.m_Time - 1;
-                    }
-                    
-                    ServerSend.ClientGameModeTimer(m_Rules.m_Time, this);
-                    if (m_Rules.m_Time == 0)
-                    {
-
-                        List<NetPeer> peers = new List<NetPeer>();
-                        m_Instance.GetConnectedPeers(peers);
-
-                        if (m_Rules.m_HUDMode == "Lobby")
-                        {
-                            m_PendingGameModeOverTimer = 3;
-                            foreach (NetPeer Peer in peers.ToArray())
-                            {
-                                ServerSend.SendFreeze(Peer);
-
-                                DataStr.PlayerData PlayerData = m_PlayersData.GetPlayer(Peer.Id);
-                                string PlayerScene = PlayerData.m_Scene;
-
-                                PlayerData.SetGameplayState(GamePlayState.Unassigned, this);
-
-                                PlayerData.m_IsWorking = false;
-                                m_PlayersData.PlayerChangeScene(Peer.Id, "");
-                                m_PlayersData.SetPlayerCarSeatGUID(Peer.Id, "");
-                                m_PlayersData.SetPlayerInteractionGUID(Peer.Id, "");
-                            }
-                        }
-                        else
-                        {
-                            m_PendingGameModeOverTimer = 25;
-                            List<DataStr.LeaderData> Leaders = m_PlayersData.GetLeaders();
-                            string SquadName = "";
-
-                            if (m_Rules.m_HUDMode == "Shrink")
-                            {
-                                if (Leaders.Count > 0)
-                                {
-                                    DataStr.PlayersSquad Squad = m_PlayersData.GetSquadPlayerIn(Leaders[0].m_ID);
-
-                                    if (Squad != null)
-                                    {
-                                        SquadName = Squad.m_Name;
-                                    }
-                                }
-                            }
-
-                            foreach (NetPeer Peer in peers.ToArray())
-                            {
-                                ServerSend.SendFreeze(Peer);
-                                DataStr.PlayerData PlayerData = m_PlayersData.GetPlayer(Peer.Id);
-                                string PlayerScene = PlayerData.m_Scene;
-
-                                PlayerData.SetGameplayState(GamePlayState.Unassigned, this);
-                                DataStr.SceneData SceneData = m_ScenesData.GetSceneData(PlayerScene);
-
-                                if (SceneData != null && SceneData.m_VictoryPoint != null)
-                                {
-                                    ServerSend.SendLeaders(Peer, Leaders, SceneData.m_VictoryPoint.m_Position, SceneData.m_VictoryPoint.m_Rotation, SquadName, this);
-                                }
-                                PlayerData.m_IsWorking = false;
-                                m_PlayersData.PlayerChangeScene(Peer.Id, "");
-                                m_PlayersData.SetPlayerCarSeatGUID(Peer.Id, "");
-                                m_PlayersData.SetPlayerInteractionGUID(Peer.Id, "");
-                            }
-                        }
-                        m_ScenesData.UnloadAllScenes();
-                    }
-                }
-            }
-            if(m_PendingGameModeOverTimer > 0)
-            {
-                m_PendingGameModeOverTimer--;
-                if(m_PendingGameModeOverTimer == 0)
-                {
-                    if(m_Rules.m_HUDMode == "Lobby")
-                    {
-                        ChangeGameMode(m_NextGameModeName, m_NextMapName);
-                    }
-                    else
-                    {
-                        ChangeGameMode("Lobby");
-                    }
-                }
-            }
-        }
-
-        public string GetRandomMap(string GameMode, string CurrentMap = "")
-        {
-            DataStr.GameRules GameModeRules = FilesManager.GetRules(GameMode);
-
-            if(GameModeRules == null)
-            {
-                return "";
-            }
-
-            return GameModeRules.GetRandomMap(CurrentMap);
-        }
-
-        public string GetRandomMap(DataStr.GameRules Rules, string CurrentMap = "")
-        {
-            if (Rules == null)
-            {
-                return "";
-            }
-
-            return Rules.GetRandomMap(CurrentMap);
-        }
-
-        public void SetNextMap(string MapName)
-        {
-            m_NextMapName = MapName;
-            FrostBoundServer.Logger.Log($"SetNextMap {MapName}");
-
-            if (m_Rules.m_HUDMode == "Lobby")
-            {
-                List<NetPeer> peers = new List<NetPeer>();
-                m_Instance.GetConnectedPeers(peers);
-                foreach (NetPeer Client in peers)
-                {
-                    ServerSend.SendHUDSideBar(Client, 1, "", "GAMEPLAY_SideNextMap", GetNextMapName(), this);
-                }
-            }
-        }
-
-        public void SetNextGameMode(string GameModeName)
-        {
-            m_NextGameModeName = GameModeName;
-            FrostBoundServer.Logger.Log($"SetNextGameMode {GameModeName}");
-
-            if (m_Rules.m_HUDMode == "Lobby")
-            {
-                List<NetPeer> peers = new List<NetPeer>();
-                m_Instance.GetConnectedPeers(peers);
-                foreach (NetPeer Client in peers)
-                {
-                    ServerSend.SendHUDSideBar(Client, 0, "", "GAMEPLAY_SideNextGameMode", GetNextGameModeName(), this);
-                }
-
-                if(m_NextGameModeName == "")
-                {
-                    SetNextMap("");
-                }
-                else
-                {
-                    SetNextMap(GetRandomMap(m_NextGameModeName));
-                }
-            }
-        }
-
-        public void ChangeGameMode(string GameMode, string NewMap = "")
-        {
-            FrostBoundServer.Logger.Log($"ChangeGameMode {GameMode}");
-            m_Config.m_GameMode = GameMode;
-
-            // Reload even when the mode stays the same because its file may have changed.
-            m_Rules = FilesManager.GetRules(GameMode);
-
-            string MapName = NewMap;
-
-            if (string.IsNullOrEmpty(MapName))
-            {
-                MapName = GetRandomMap(m_Rules);
-            }
-
-            if (!string.IsNullOrEmpty(MapName))
-            {
-                DataStr.MapData MapData = FilesManager.GetMapData(MapName);
-
-                if (MapData != null)
-                {
-                    m_Config.m_SceneToSpawn = MapData.Scene;
-                    m_PlayersData.ResetGameScores();
-                    m_ScenesData.UnloadAllScenes();
-                    m_ScenesData.LoadScene(MapData);
-
-                    ServerSend.SendConfigUpdated(this);
-                    ServerSend.SendChangeMap(this);
-                }
-                else
-                {
-                    Logger.Log(ConsoleColor.Red, "Server can't load map for the server!!!!!!!!!!!!!");
-                }
-            }
-
-            if (GameMode == "Lobby")
-            {
-                List<NetPeer> peers = new List<NetPeer>();
-                m_Instance.GetConnectedPeers(peers);
-
-                OnPlayersCountChanged();
-                SetNextGameMode("Shrink");
-            }
-        }
-
         public void StartServer(int port = c_DefaultPort, int maxPlayers = 10, int loopbackMtu = 1120)
         {
-            ChangeGameMode(m_Config.m_GameMode);
+            m_Config.m_GameMode = "Sandbox";
+            m_Rules = FilesManager.GetRules(m_Config.m_GameMode);
 
             m_PlayersData.InitilizePlayers(maxPlayers);
             Logger.Log(ConsoleColor.Green, "[Server] Starting server");

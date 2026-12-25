@@ -13,6 +13,7 @@
     <Compile Include="../FrostBoundServer/PickupReservations.cs" Link="PickupReservations.cs" />
     <Compile Include="../FrostBoundClient/RoomTransport.cs" Link="RoomTransport.cs" />
     <Compile Include="../FrostBoundClient/Presence.cs" Link="Presence.cs" />
+    <Compile Include="../FrostBoundClient/SteamInvite.cs" Link="SteamInvite.cs" />
     <Compile Include="../FrostBoundClient/TransitionIdentity.cs" Link="TransitionIdentity.cs" />
     <Compile Include="../FrostBoundClient/RunCycle.cs" Link="RunCycle.cs" />
     <Compile Include="../FrostBoundClient/ExitSave.cs" Link="ExitSave.cs" />

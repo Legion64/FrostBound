@@ -412,64 +412,11 @@ namespace FrostBound
             SendToHost(writer);
         }
 
-        public static void SendCardGameAction(string GUID, int State, int GamePlayerID)
-        {
-            NetDataWriter writer = new NetDataWriter();
-            writer.Put((int)Packet.Type.ClientCardGameAction);
-
-            writer.Put(GUID);
-            writer.Put(State);
-            writer.Put(GamePlayerID);
-
-            FrostBound.Logger.Log($"SendCardGameAction {GUID} {State} {GamePlayerID}");
-
-            SendToHost(writer);
-        }
-        public static void SendCardGameAction(string GUID, int State, int GamePlayerID, int Amount)
-        {
-            NetDataWriter writer = new NetDataWriter();
-            writer.Put((int)Packet.Type.ClientCardGameAction);
-
-            writer.Put(GUID);
-            writer.Put(State);
-            writer.Put(GamePlayerID);
-            writer.Put(Amount);
-
-            FrostBound.Logger.Log($"SendCardGameAction {GUID} {State} {GamePlayerID} {Amount}");
-
-            SendToHost(writer);
-        }
-        public static void SendFishTalk()
-        {
-            NetDataWriter writer = new NetDataWriter();
-            writer.Put((int)Packet.Type.ClientFishTalk);
-            SendToHost(writer);
-        }
-
-        public static void SendTierRequest()
-        {
-            NetDataWriter writer = new NetDataWriter();
-            writer.Put((int)Packet.Type.ClientGetTier);
-            SendToHost(writer);
-        }
-
         public static void SendSV_CMD(string cmd)
         {
             NetDataWriter writer = new NetDataWriter();
             writer.Put((int)Packet.Type.ClientSV_CMD);
             writer.Put(cmd.ToLower());
-            SendToHost(writer);
-        }
-
-        public static void SendSquadHealth(float Health, bool Debuffs, bool KnockedDown)
-        {
-            NetDataWriter writer = new NetDataWriter();
-            writer.Put((int)Packet.Type.ClientSquadHealth);
-
-            writer.Put(Health);
-            writer.Put(Debuffs);
-            writer.Put(KnockedDown);
-
             SendToHost(writer);
         }
 
@@ -479,60 +426,6 @@ namespace FrostBound
 
             writer.Put((int)Packet.Type.ClientTilt);
             writer.Put(Tilt);
-            SendToHost(writer);
-        }
-
-        public static void SendRequestPresent()
-        {
-            NetDataWriter writer = new NetDataWriter();
-
-            writer.Put((int)Packet.Type.ClientRequestPresent);
-            writer.Put(true);
-            SendToHost(writer);
-        }
-
-        public static void SendCreateSquadRequest(string SquadName)
-        {
-            NetDataWriter writer = new NetDataWriter();
-
-            writer.Put((int)Packet.Type.ClientRequestNewSquad);
-            writer.Put(SquadName);
-            SendToHost(writer);
-        }
-
-        public static void SendLeaveSquadRequest()
-        {
-            NetDataWriter writer = new NetDataWriter();
-
-            writer.Put((int)Packet.Type.ClientRequestLeaveSquad);
-            writer.Put(true);
-            SendToHost(writer);
-        }
-
-        public static void SendInviteToSquad(int ClientID)
-        {
-            NetDataWriter writer = new NetDataWriter();
-
-            writer.Put((int)Packet.Type.ClientInviteToSquad);
-            writer.Put(ClientID);
-            SendToHost(writer);
-        }
-
-        public static void SendAcceptSquadInvite(string SquadName)
-        {
-            NetDataWriter writer = new NetDataWriter();
-
-            writer.Put((int)Packet.Type.ClientAcceptInviteToSquad);
-            writer.Put(SquadName);
-            SendToHost(writer);
-        }
-
-        public static void SendRefuseJoinSquad(string SquadName)
-        {
-            NetDataWriter writer = new NetDataWriter();
-
-            writer.Put((int)Packet.Type.ClientRefuseJoinToSquad);
-            writer.Put(SquadName);
             SendToHost(writer);
         }
 

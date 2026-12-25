@@ -55,7 +55,7 @@ namespace FrostBoundServer
                 }
                 else
                 {
-                    List<string> RandomNames = PlayersDataManager.GetPossibleSquadNames();
+                    List<string> RandomNames = PlayersDataManager.GetServerNames();
                     CFG.m_ServerName = RandomNames[new System.Random(Guid.NewGuid().GetHashCode()).Range(0, RandomNames.Count)];
                 }
 
@@ -120,9 +120,7 @@ namespace FrostBoundServer
         {
             public string Scene { get; set; }
             public List<V3QuatJSON> SpawnPoints { get; set; }
-            public V3QuatJSON VictoryPoint { get; set; }
 
-            public DangerCircleConfig ZoneConfig { get; set; }
 
             public List<RadialLootSpawner> RadialLootSpawners { get; set; }
 
@@ -132,8 +130,6 @@ namespace FrostBoundServer
             {
                 Scene = "";
                 SpawnPoints = new List<V3QuatJSON>();
-                VictoryPoint = null;
-                ZoneConfig = null;
                 RadialLootSpawners = new List<RadialLootSpawner>();
                 Props = new List<PropData>();
             }
@@ -143,15 +139,13 @@ namespace FrostBoundServer
         {
             public string m_GameMode = "";
             public string m_LocalizationID = "";
-            public List<string> m_Maps = new List<string>();
-            public int m_MinimalPlayersToPlay = 0;
             public bool m_PlayerCanBeKnocked = false;
-            public bool m_PVP = true;
+            public bool m_PVP = false;
             public List<StartingGearData> m_StartingItems = new List<StartingGearData>();
+            // Keep the legacy list field in the rules packet for existing peers.
             public List<List<StartingGearData>> m_StartingItemsByTier = new List<List<StartingGearData>>();
-            public int m_Time = 0;
             public int m_LootPerRadialSpawn = 5;
-            public string m_HUDMode = "";
+            public string m_HUDMode = ""; // Legacy field in the same packet.
             public bool m_DeathPacks = true;
             public int m_Respawns = 1;
             public bool m_Clothing = true;
@@ -176,24 +170,6 @@ namespace FrostBoundServer
             public Dictionary<string, SceneAnimalSpawns> m_AnimalSpawns = new Dictionary<string, SceneAnimalSpawns>();
             public Dictionary<string, Dictionary<string, SpawnRegionData>> m_SpawnRegionBySceneByGUID = new Dictionary<string, Dictionary<string, SpawnRegionData>>();
 
-            public string GetRandomMap(string CurrentMap = "")
-            {
-                List<string> MapPool = new List<string>(m_Maps);
-
-                MapPool.Remove(CurrentMap);
-
-                if(MapPool.Count == 0)
-                {
-                    return CurrentMap;
-                }else if(MapPool.Count == 1)
-                {
-                    return MapPool[0];
-                }
-                else
-                {
-                    return MapPool[new System.Random(Guid.NewGuid().GetHashCode()).Next(0, MapPool.Count)];
-                }
-            }
         }
 
         public class AirDropJson
@@ -207,15 +183,10 @@ namespace FrostBoundServer
         public class GameRulesJson
         {
             public string LocalizationID { get; set; }
-            public List<string> Maps { get; set; }
-            public int MinimalPlayers;
             public bool Knockdowns { get; set; }
             public bool PVP { get; set; }
             public List<StartingGearData> StartingGear { get; set; }
-            public List<List<StartingGearData>> StartingGearByTier { get; set; }
-            public int Time { get; set; }
             public int LootPerRadialSpawn { get; set; }
-            public string HUDMode { get; set; }
             public bool DeathPacks { get; set; }
             public int Respawns { get; set; }
             public bool Clothing { get; set; }
@@ -244,24 +215,8 @@ namespace FrostBoundServer
                 Inst.m_GameMode = FileName;
                 Inst.m_LocalizationID = FileName;
 
-                if (Maps != null)
-                {
-                    foreach (string Map in Maps)
-                    {
-                        Logger.Log($"    {Map}");
-                        Inst.m_Maps.Add(Map);
-                    }
-                }
-
-                if(MinimalPlayers == null || MinimalPlayers == 0)
-                {
-                    Inst.m_MinimalPlayersToPlay = 0;
-                }
-                else
-                {
-                    Inst.m_MinimalPlayersToPlay = MinimalPlayers;
-                }
                 Inst.m_PlayerCanBeKnocked = Knockdowns;
+                Inst.m_PVP = PVP;
 
                 if (StartingGear != null)
                 {
@@ -270,26 +225,10 @@ namespace FrostBoundServer
                         Inst.m_StartingItems.Add(GearData);
                     }
                 }
-                if (StartingGearByTier != null)
-                {
-                    foreach (List<StartingGearData> Tier in StartingGearByTier)
-                    {
-                        Inst.m_StartingItemsByTier.Add(new List<StartingGearData>(Tier));
-                    }
-                }
-                if(Time != null)
-                {
-                    Inst.m_Time = Time;
-                }
                 if(LootPerRadialSpawn != null)
                 {
                     Inst.m_LootPerRadialSpawn = LootPerRadialSpawn;
                 }
-                if (HUDMode != null)
-                {
-                    Inst.m_HUDMode = HUDMode;
-                }
-
                 if (AirDrop != null)
                 {
                     Inst.m_AirDrop = AirDrop;
@@ -467,11 +406,6 @@ namespace FrostBoundServer
             }
         }
 
-        public class MinimalPlayersAndGameMode
-        {
-            public string GameModeName = "";
-            public int MinimalPlayers = 0;
-        }
 
         public class StartingGearData
         {
@@ -526,18 +460,11 @@ namespace FrostBoundServer
             public int m_LastDamager = -1;
             public int m_PreLastDamager = -1;
 
-            public int m_Kills = 0;
-            public int m_Deaths = 0;
-            public int m_Assists = 0;
-            public int m_Tier = 0;
-            public int m_TierProgress = 0;
             public int m_BloodLosses = 0;
 
             public string m_CarSeat = "";
             public string m_InteractionGUID = "";
 
-            public int m_SquadInvitesSent = 0;
-            public DateTime m_LastInviteTime;
             public DateTime m_LastRespawn;
 
             internal PlayerCommands.Trip? PendingTrip;
@@ -654,15 +581,6 @@ namespace FrostBoundServer
                         SetGameplayState(GamePlayState.Spectator, ServerInstance);
                     }
 
-                    if(ServerInstance.m_Rules.m_HUDMode == "Shrink")
-                    {
-                        List<NetPeer> peers = new List<NetPeer>();
-                        ServerInstance.m_Instance.GetConnectedPeers(peers);
-                        foreach (NetPeer Peer in peers.ToArray())
-                        {
-                            ServerSend.SendHUDSideBarUpdate(Peer, 1, ServerInstance.m_PlayersData.GetShrinkModeString(), ServerInstance);
-                        }
-                    }
                 }
                 DataStr.KillFeedMessage Message = new KillFeedMessage();
                 Message.m_Victim = m_PlayerID;
@@ -675,20 +593,6 @@ namespace FrostBoundServer
                 if (HeadShot)
                 {
                     Message.m_Flags.Add(KillFeedFlag.HeadShot);
-                }
-
-                if (!Knocked)
-                {
-                    PlayersSquad Squad = ServerInstance.m_PlayersData.GetSquadPlayerIn(m_PlayerID);
-
-                    if (Squad != null)
-                    {
-                        if (Squad.IsAlive(ServerInstance))
-                        {
-                            ServerSend.SendSquadEliminated(ServerInstance, Squad.m_Name);
-                        }
-                    }
-                    ServerInstance.m_PlayersData.DoSquadsCheck();
                 }
 
                 if (m_Damagers.Count > 0)
@@ -787,146 +691,12 @@ namespace FrostBoundServer
                 if (Reviver == -2)
                 {
                     SetGameplayState(GamePlayState.Alive, ServerInstance);
-                    if (ServerInstance.m_Rules.m_HUDMode == "Shrink")
-                    {
-                        List<NetPeer> peers = new List<NetPeer>();
-                        ServerInstance.m_Instance.GetConnectedPeers(peers);
-                        foreach (NetPeer Peer in peers.ToArray())
-                        {
-                            ServerSend.SendHUDSideBarUpdate(Peer, 1, ServerInstance.m_PlayersData.GetShrinkModeString(), ServerInstance);
-                        }
-                    }
                     m_LastRespawn = DateTime.UtcNow;
                 }
 
                 m_Damagers.Clear();
             }
 
-            public void AddKill(Server ServerInstance)
-            {
-                m_Kills++;
-                if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "DM" || ServerInstance.m_Rules.m_HUDMode == "Shrink")
-                {
-                    ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 0, m_Kills.ToString(), ServerInstance);
-                }
-                if(ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "GunGame")
-                {
-                    m_TierProgress += 1;
-
-                    if (m_TierProgress > 2)
-                    {
-                        m_TierProgress = 0;
-                        AddTier(ServerInstance);
-                    }
-                    else
-                    {
-                        ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 1, GetTierProgressString(ServerInstance), ServerInstance);
-                    }
-                }
-            }
-
-            public void RemoveKill(Server ServerInstance)
-            {
-                m_Kills--;
-                if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "DM")
-                {
-                    ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 0, m_Kills.ToString(), ServerInstance);
-                }
-            }
-
-            public void AddDeath(Server ServerInstance)
-            {
-                m_Deaths++;
-                if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "DM")
-                {
-                    ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 1, m_Deaths.ToString(), ServerInstance);
-                }
-            }
-
-            public void AddAssist(Server ServerInstance)
-            {
-                m_Assists++;
-                if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "DM")
-                {
-                    ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 2, m_Assists.ToString(), ServerInstance);
-                }
-            }
-
-            public void AddTier(Server ServerInstance)
-            {
-                if(ServerInstance.m_Rules.m_StartingItemsByTier != null)
-                {
-                    int MaxTier = ServerInstance.m_Rules.m_StartingItemsByTier.Count - 1;
-
-                    if(m_Tier < MaxTier)
-                    {
-                        m_Tier++;
-
-                        ServerSend.SendTier(ServerInstance.GetClient(m_PlayerID), m_Tier);
-
-                        if(ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "GunGame")
-                        {
-                            ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 0, GetTierString(ServerInstance), ServerInstance);
-                            ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 1, GetTierProgressString(ServerInstance), ServerInstance);
-                        }
-                    }
-                    else
-                    {
-                        if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "GunGame")
-                        {
-                            ServerInstance.ForceToOver();
-                        }
-                    }
-                }
-            }
-
-            public void RemoveTier(Server ServerInstance)
-            {
-                if (ServerInstance.m_Rules.m_StartingItemsByTier != null)
-                {
-                    if (m_Tier > 0)
-                    {
-                        m_Tier--;
-                        m_TierProgress = 0;
-                        ServerSend.SendTier(ServerInstance.GetClient(m_PlayerID), m_Tier);
-
-                        if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_HUDMode == "GunGame")
-                        {
-                            ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 0, GetTierString(ServerInstance), ServerInstance);
-                            ServerSend.SendHUDSideBarUpdate(ServerInstance.GetClient(m_PlayerID), 1, GetTierProgressString(ServerInstance), ServerInstance);
-                        }
-                    }
-                }
-            }
-
-            public string GetTierString(Server ServerInstance)
-            {
-                string Tier = (m_Tier+1) + "/";
-
-                if(ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_StartingItemsByTier.Count > 0)
-                {
-                    return (m_Tier+1) + "/" + ServerInstance.m_Rules.m_StartingItemsByTier.Count;
-                }
-
-                return Tier.ToString();
-            }
-            public string GetTierProgressString(Server ServerInstance)
-            {
-                if(m_TierProgress == 0)
-                {
-                    return "[707070]OOO[-]";
-                }else if(m_TierProgress == 1)
-                {
-                    return "X[707070]OO[-]";
-                }else if(m_TierProgress == 2)
-                {
-                    return "XX[707070]O[-]";
-                }
-                else
-                {
-                    return "[707070]OOO[-]";
-                }
-            }
         }
 
         public class PlayerVisualData
@@ -1176,9 +946,6 @@ namespace FrostBoundServer
             public Dictionary<string, AnimalEntity> m_Animals = new Dictionary<string, AnimalEntity>();
             public Dictionary<string, SpawnRegionInstance> m_AnimalSpawners = new Dictionary<string, SpawnRegionInstance>();
 
-            public DangerCircleConfig m_ZoneConfig = null;
-            public DangerCircleData m_ActiveZone = null;
-            public V3Quat m_VictoryPoint = new V3Quat();
 
             public SceneData() { }
             public SceneData(SaveData data, Server ServerInstance)
@@ -1432,21 +1199,6 @@ namespace FrostBoundServer
                         m_SpawnPoints.Add(new V3Quat());
                     }
 
-
-                    FrostBoundServer.Logger.Log($"Trying to load ZoneConfig");
-                    m_ZoneConfig = MapData.ZoneConfig;
-
-                    if(m_ZoneConfig != null)
-                    {
-                        FrostBoundServer.Logger.Log($"ZoneConfig found, creating zone...");
-                        m_ActiveZone = new DangerCircleData(m_ZoneConfig, m_SceneName, ServerInstance);
-                        m_ActiveZone.Start();
-                    }
-                    else
-                    {
-                        FrostBoundServer.Logger.Log($"ZoneConfig is null");
-                    }
-
                     m_Props.Clear();
                     if (MapData.Props != null)
                     {
@@ -1485,10 +1237,6 @@ namespace FrostBoundServer
                     }
 
 
-                    if (MapData.VictoryPoint != null)
-                    {
-                        m_VictoryPoint = new V3Quat(MapData.VictoryPoint.position, MapData.VictoryPoint.rotation);
-                    }
                 }
             }
 
@@ -2143,44 +1891,6 @@ namespace FrostBoundServer
             }
         }
 
-        public struct Score : IComparable<Score>
-        {
-            public int PlayerID;
-            
-            public int Kills;
-            public int Assits;
-            public int Deaths;
-            public int Bonus;
-
-            public Score(int ID, int kills, int assists, int deaths, int bonus = 0)
-            {
-                PlayerID = ID;
-                Kills = kills;
-                Assits = assists;
-                Deaths = deaths;
-                Bonus = bonus;
-            }
-
-            public Score(int ID, int bonus = 0)
-            {
-                PlayerID = ID;
-                Kills = 0;
-                Assits = 0;
-                Deaths = 0;
-                Bonus = bonus;
-            }
-
-            public int GetFinalScore()
-            {
-                return Kills + ((int)MathF.Floor(Assits * 0.5f)) + Bonus;
-            }
-
-            public int CompareTo(Score other)
-            {
-                return other.GetFinalScore().CompareTo(GetFinalScore());
-            }
-        }
-
         public struct Damager : IComparable<Damager>
         {
             public int m_ClientID;
@@ -2272,410 +1982,6 @@ namespace FrostBoundServer
             public int m_ObjectID = 0;
             public Vector3 m_Position = new Vector3(0, 0, 0);
             public Quaternion m_Rotation = new Quaternion(0, 0, 0, 0);
-        }
-
-        public class ShrinkStage
-        {
-            public float Radius { get; set; }
-            public float ShrinkTime { get; set; }
-            public int StageTime { get; set; }
-            public float DamagePerSecond { get; set; }
-
-            public ShrinkStage()
-            {
-                Radius = 0;
-                ShrinkTime = 0;
-                StageTime = 0;
-                DamagePerSecond = 35;
-            }
-        }
-
-        public static float Lerp(float a, float b, float t)
-        {
-            return a + (b - a) * t;
-        }
-
-        public static Vector3 Lerp(Vector3 a, Vector3 b, float t)
-        {
-            return new Vector3(
-                Lerp(a.X, b.X, t),
-                Lerp(a.Y, b.Y, t),
-                Lerp(a.Z, b.Z, t)
-            );
-        }
-
-        public class DangerCircleShrinkStateData
-        {
-            public DateTime m_StartShrinkingTime;
-            public DateTime m_EndShrinkingTime;
-
-            public float m_PreviousRadius = 0;
-            public float m_NewRadius = 0;
-
-            public Vector3 m_PreviousCenter = Vector3.Zero;
-            public Vector3 m_NewCenter = Vector3.Zero;
-
-            public float GetProgress()
-            {
-                float totalDuration = (float)(m_EndShrinkingTime - m_StartShrinkingTime).TotalSeconds;
-                float elapsed = (float)(DateTime.UtcNow - m_StartShrinkingTime).TotalSeconds;
-
-
-                float progress = elapsed / totalDuration;
-
-                if(progress < 0)
-                {
-                    return 0;
-                }else if(progress > 1)
-                {
-                    return 1;
-                }
-                return progress;
-            }
-
-            public float GetCurrentRadius()
-            {
-                return Lerp(m_PreviousRadius, m_NewRadius, GetProgress());
-            }
-
-            public Vector3 GetCenter()
-            {
-                return Lerp(m_PreviousCenter, m_NewCenter, GetProgress());
-            }
-        }
-
-
-        public class DangerCircleData
-        {
-            public DangerCircleConfig m_Config = new DangerCircleConfig();
-            public int m_CurrentStageIndex = 0;
-            public ShrinkStage m_CurrentStage = null;
-            public float m_RadiusAfterWait = 0;
-            public Vector3 m_CenterAfterWait = Vector3.Zero;
-
-            public State m_State = State.Waiting;
-
-            public bool m_DebugNoDamage = false;
-
-            public DangerCircleShrinkStateData m_Data = new DangerCircleShrinkStateData();
-
-            public enum State
-            {
-                Waiting,
-                Shrinking,
-                Finished,
-            }
-
-            private DateTime s_StateTimer;
-            private bool s_StateTimerActive = false;
-            private string s_SceneName = "";
-            private Server s_ServerInstance;
-
-            public string GetTimerPrefix()
-            {
-                switch (m_State)
-                {
-                    case State.Waiting:
-                        return "GAMEPLAY_TimeRemainingZone";
-                    case State.Shrinking:
-                        return "GAMEPLAY_ZoneShrinking";
-                    case State.Finished:
-                        return "GAMEPLAY_TimeRemaining";
-                    default:
-                        return "GAMEPLAY_TimeRemaining";
-                }
-            }
-
-            public int GetTimerSeconds()
-            {
-                switch (m_State)
-                {
-                    case State.Waiting:
-                        return (int)(s_StateTimer - DateTime.UtcNow).TotalSeconds;
-                    case State.Shrinking:
-                        if(m_CurrentStageIndex == m_Config.Stages.Count - 1)
-                        {
-                            return 0;
-                        }
-                        else
-                        {
-                            return (int)(s_StateTimer - DateTime.UtcNow).TotalSeconds;
-                        }
-                    case State.Finished:
-                        return 0;
-                    default:
-                        return 0;
-                }
-            }
-
-            public DangerCircleData(){}
-
-            public DangerCircleData(DangerCircleConfig Config, string SceneName, Server Server)
-            {
-                m_Config = Config;
-                if(m_Config.MapScale == null || m_Config.MapScale.x == 0)
-                {
-                    m_Config.MapScale = new Vector2JSON(0.018f, 0.018f);
-                }
-                s_SceneName = SceneName;
-                s_ServerInstance = Server;
-            }
-
-            public void NextState()
-            {
-                switch (m_State)
-                {
-                    case State.Waiting:
-                        m_State = State.Shrinking;
-                        m_Data.m_PreviousCenter = m_Data.m_NewCenter;
-                        m_Data.m_PreviousRadius = m_Data.m_NewRadius;
-
-                        m_Data.m_NewCenter = m_CenterAfterWait;
-                        m_Data.m_NewRadius = m_RadiusAfterWait;
-
-                        m_Data.m_StartShrinkingTime = DateTime.UtcNow;
-                        SetNextStage();
-                        m_Data.m_EndShrinkingTime = DateTime.UtcNow.AddSeconds(m_CurrentStage.ShrinkTime);
-
-                        s_StateTimer = DateTime.UtcNow.AddSeconds(m_CurrentStage.ShrinkTime);
-                        s_StateTimerActive = true;
-                        break;
-                    case State.Shrinking:
-                        if(m_CurrentStage.StageTime <= 0)
-                        {
-                            m_State = State.Finished;
-                            s_StateTimerActive = false;
-                        }
-                        else
-                        {
-                            m_State = State.Waiting;
-                            m_RadiusAfterWait = m_Config.Stages[m_CurrentStageIndex + 1].Radius;
-                            m_CenterAfterWait = GetNewRandomCenter(m_Data.m_NewCenter, m_Data.m_NewRadius, m_RadiusAfterWait);
-
-                            s_StateTimer = DateTime.UtcNow.AddSeconds(m_CurrentStage.StageTime);
-                            s_StateTimerActive = true;
-                        }
-                        break;
-                }
-            }
-
-            public void Start()
-            {
-                SetStage(0);
-
-                m_Data.m_PreviousCenter = m_Config.ActualCenter.ToVector();
-                m_Data.m_NewCenter = m_Config.ActualCenter.ToVector();
-
-                m_Data.m_PreviousRadius = m_CurrentStage.Radius;
-                m_Data.m_NewRadius = m_CurrentStage.Radius;
-
-
-                m_Data.m_StartShrinkingTime = DateTime.UtcNow;
-                m_Data.m_EndShrinkingTime = DateTime.UtcNow;
-
-                s_StateTimerActive = false;
-
-                if (m_Config.Stages.Count == 1)
-                {
-                    m_State = State.Finished;
-                }
-                else
-                {
-                    m_State = State.Waiting;
-                    s_StateTimer = DateTime.UtcNow.AddSeconds(m_CurrentStage.StageTime);
-                    m_RadiusAfterWait = m_Config.Stages[m_CurrentStageIndex + 1].Radius;
-                    m_CenterAfterWait = GetNewRandomCenter(m_Data.m_NewCenter, m_Data.m_NewRadius, m_RadiusAfterWait);
-
-                    s_StateTimerActive = true;
-                }
-                ServerSend.SendZoneUpdate(s_SceneName, m_Data, GetNextCenter(), GetNextRadius(), m_Config.MapScale.ToVector(), s_ServerInstance);
-            }
-
-            public float GetNextRadius()
-            {
-                switch (m_State)
-                {
-                    case State.Waiting:
-                        return m_RadiusAfterWait;
-                    case State.Shrinking:
-                        return m_Data.m_NewRadius;
-                    case State.Finished:
-                        return 0;
-                }
-                return 0;
-            }
-
-            public Vector3 GetNextCenter()
-            {
-                switch (m_State)
-                {
-                    case State.Waiting:
-                        return m_CenterAfterWait;
-                    case State.Shrinking:
-                        return m_Data.m_NewCenter;
-                    case State.Finished:
-                        return Vector3.Zero;
-                }
-                return Vector3.Zero;
-            }
-
-            public void ForceNextZone(bool withtime)
-            {
-                if (s_StateTimerActive)
-                {
-                    if (!withtime)
-                    {
-                        s_StateTimer = DateTime.UtcNow;
-                    }
-                    else
-                    {
-                        s_StateTimer = DateTime.UtcNow.AddSeconds(3);
-                        m_Data.m_EndShrinkingTime = s_StateTimer;
-                    }
-                }
-            }
-
-            public void ToggleNoDamage()
-            {
-                m_DebugNoDamage = !m_DebugNoDamage;
-            }
-
-            public void Restart()
-            {
-                Start();
-            }
-
-            public Vector3 GetNewRandomCenter(Vector3 CurrentCenter, float CurrentRadius, float FutureRadius)
-            {
-                float maxDistance = CurrentRadius - FutureRadius;
-                if (maxDistance <= 0)
-                {
-                    return CurrentCenter;
-                }
-
-                maxDistance = maxDistance / 2;
-
-                //FrostBoundServer.Logger.Log($"CurrentCenter X {CurrentCenter.X}, {CurrentCenter.Y}, {CurrentCenter.Z}");
-                //FrostBoundServer.Logger.Log($"CurrentRadius {CurrentRadius}");
-                //FrostBoundServer.Logger.Log($"FutureRadius {FutureRadius}");
-
-                Random RND = new Random(Guid.NewGuid().GetHashCode());
-
-                float distance = maxDistance * (float)Math.Pow(RND.NextDouble(), 1.0 / 3.0);
-                float theta = RND.Range(0f, (float)(2 * Math.PI));
-                float phi = RND.Range(0f, (float)Math.PI);
-
-                float offsetX = distance * (float)Math.Sin(phi) * (float)Math.Cos(theta);
-                float offsetY = distance * (float)Math.Sin(phi) * (float)Math.Sin(theta);
-                float offsetZ = distance * (float)Math.Cos(phi);
-
-                //FrostBoundServer.Logger.Log($"offsetX {offsetX}");
-                //FrostBoundServer.Logger.Log($"offsetY {offsetY}");
-                //FrostBoundServer.Logger.Log($"offsetZ {offsetZ}");
-                //FrostBoundServer.Logger.Log($"distance {distance}");
-
-                Vector3 NewCenter = new Vector3(
-                    CurrentCenter.X + offsetX,
-                    CurrentCenter.Y + offsetY,
-                    CurrentCenter.Z + offsetZ
-                );
-
-                float actualDistance = (float)Math.Sqrt(
-                    Math.Pow(NewCenter.X - CurrentCenter.X, 2) +
-                    Math.Pow(NewCenter.Y - CurrentCenter.Y, 2) +
-                    Math.Pow(NewCenter.Z - CurrentCenter.Z, 2)
-                );
-
-                //FrostBoundServer.Logger.Log($"Actual distance from old center: {actualDistance}");
-                //FrostBoundServer.Logger.Log($"Max allowed distance: {maxDistance}");
-                //FrostBoundServer.Logger.Log($"NewCenter X {NewCenter.X}, {NewCenter.Y}, {NewCenter.Z}");
-
-                return NewCenter;
-            }
-
-            public void EverySecond()
-            {
-                DamageCheck();
-                if (s_ServerInstance.m_Rules.m_Time == 0)
-                {
-                    ServerSend.ClientGameModeTimer(GetTimerSeconds(), s_ServerInstance);
-                }
-
-                if (s_StateTimerActive)
-                {
-                    if (s_StateTimer < DateTime.UtcNow)
-                    {
-                        NextState();
-                        ServerSend.UpdateTimerPrefix(GetTimerPrefix(), s_ServerInstance);
-                        ServerSend.ClientGameModeTimer(GetTimerSeconds(), s_ServerInstance);
-                        ServerSend.SendZoneUpdate(s_SceneName, m_Data, GetNextCenter(), GetNextRadius(), m_Config.MapScale.ToVector(), s_ServerInstance);
-                    }
-                }
-            }
-
-            public bool IsInsideZone(Vector3 Point)
-            {
-                Vector3 CurrentCenter = m_Data.GetCenter();
-                float CurrentRadius = m_Data.GetCurrentRadius();
-
-                float Distance = Vector2.Distance(new Vector2(Point.X, Point.Z), new Vector2(CurrentCenter.X, CurrentCenter.Z));
-                return Distance < CurrentRadius / 2;
-            }
-
-
-            public void DamageCheck()
-            {
-                if (m_DebugNoDamage)
-                {
-                    return;
-                }
-                
-                List<NetPeer> peers = new List<NetPeer>();
-                s_ServerInstance.m_Instance.GetConnectedPeers(peers);
-                foreach (NetPeer Peer in peers.ToList())
-                {
-                    PlayerData PlayerData = s_ServerInstance.GetPlayerDataByNetPeer(Peer);
-                    if(PlayerData.m_GamePlayState == PlayerData.GamePlayState.Alive)
-                    {
-                        if (!IsInsideZone(PlayerData.m_Position))
-                        {
-                            ServerSend.SendDamageToPlayer(Peer, m_CurrentStage.DamagePerSecond, Peer.Id, 1, "ZONE");
-                        }
-                    }
-                }
-            }
-
-            void SetStage(int Index)
-            {
-                m_CurrentStageIndex = Index;
-                m_CurrentStage = m_Config.Stages[Index];
-            }
-
-            void SetNextStage()
-            {
-                if (m_Config != null && m_Config.Stages != null)
-                {
-                    if (m_CurrentStageIndex + 1 < m_Config.Stages.Count)
-                    {
-                        m_CurrentStageIndex++;
-                    }
-                    SetStage(m_CurrentStageIndex);
-                }
-            }
-        }
-
-        public class DangerCircleConfig
-        {
-            public Vector3JSON ActualCenter { get; set; }
-            public Vector2JSON MapScale { get; set; }
-
-            public List<ShrinkStage> Stages { get; set; }
-
-            public DangerCircleConfig()
-            {
-                ActualCenter = new Vector3JSON();
-                Stages = new List<ShrinkStage>();
-            }
         }
 
         public class ClothingData
@@ -2825,125 +2131,6 @@ namespace FrostBoundServer
             Anoncer = 4,
         }
 
-        public class PlayersSquad
-        {
-            public string m_Name = "";
-            public List<int> m_Players = new List<int>();
-            public List<int> m_Invites = new List<int>();
-
-            public PlayersSquad(string SquadName)
-            {
-                m_Name = SquadName;
-            }
-
-            public bool IsAlive(Server ServerInstance)
-            {
-                if (ServerInstance != null)
-                {
-                    foreach (int PlayerID in m_Players)
-                    {
-                        PlayerData Player = ServerInstance.m_PlayersData.GetPlayer(PlayerID);
-                        if(Player != null)
-                        {
-                            if(Player.m_GamePlayState == PlayerData.GamePlayState.Alive)
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                }
-                return false;
-            }
-
-            public bool HasPlayer(int PlayerID)
-            {
-                return m_Players.Contains(PlayerID);
-            }
-
-            public bool PlayerIsInvited(int PlayerID)
-            {
-                return m_Invites.Contains(PlayerID);
-            }
-
-            public bool AddPlayer(int PlayerID, Server ServerInstance)
-            {
-                if(m_Players.Count >= PlayersDataManager.c_SquadLimit)
-                {
-                    return false;
-                }
-                
-                if (!m_Players.Contains(PlayerID))
-                {
-                    m_Players.Add(PlayerID);
-
-                    RemoveInvite(PlayerID);
-
-                    ServerSend.SendAssignSquad(ServerInstance.GetClient(PlayerID), true);
-
-                    foreach (int TeammateID in m_Players.ToList())
-                    {
-                        NetPeer TeamatePeer = ServerInstance.GetClient(TeammateID);
-
-                        if (TeamatePeer != null)
-                        {
-                            ServerSend.SendSquadHealthRequest(TeamatePeer);
-                        }
-                    }
-                    if (ServerInstance.m_Rules.m_HUDMode == "Shrink")
-                    {
-                        List<NetPeer> peers = new List<NetPeer>();
-                        ServerInstance.m_Instance.GetConnectedPeers(peers);
-                        foreach (NetPeer Peer in peers.ToArray())
-                        {
-                            ServerSend.SendHUDSideBarUpdate(Peer, 1, ServerInstance.m_PlayersData.GetShrinkModeString(), ServerInstance);
-                        }
-                    }
-                    if (ServerInstance.m_Rules.m_HUDMode == "Lobby")
-                    {
-                        List<NetPeer> peers = new List<NetPeer>();
-                        ServerInstance.m_Instance.GetConnectedPeers(peers);
-                        foreach (NetPeer Peer in peers.ToArray())
-                        {
-                            ServerSend.SendHUDSideBarUpdate(Peer, 2, ServerInstance.m_PlayersData.GetPlayersString(), ServerInstance);
-                        }
-                    }
-                    return true;
-                }
-                return false;
-            }
-
-            public void RemovePlayer(int PlayerID, Server ServerInstance)
-            {
-                m_Players.Remove(PlayerID);
-
-                foreach (int TeammateID in m_Players)
-                {
-                    NetPeer TematePeer = ServerInstance.GetClient(TeammateID);
-
-                    if(TematePeer != null)
-                    {
-                        ServerSend.SendSquadMemberLeft(TematePeer, PlayerID);
-                    }
-                }
-            }
-
-            public void AddInvite(int PlayerID)
-            {
-                if (!m_Invites.Contains(PlayerID))
-                {
-                    m_Invites.Add(PlayerID);
-                }
-            }
-
-            public void RemoveInvite(int PlayerID)
-            {
-                if (m_Invites.Contains(PlayerID))
-                {
-                    m_Invites.Remove(PlayerID);
-                }
-            }
-        }
-
         public static string CompressString(string text)
         {
             byte[] buffer = Encoding.UTF8.GetBytes(text);
@@ -2993,114 +2180,6 @@ namespace FrostBoundServer
             return (long)m.ToCharArray().Select((c, i) => Math.Pow(i, c % 5) * Math.Max(Math.Sqrt(c), i)).Sum();
         }
 
-        public enum CardType
-        {
-            Hidden = -2,
-            Empty = -1,
-            Two = 0,
-            Three,
-            Four,
-            Five,
-            Six,
-            Seven,
-            Eight,
-            Nine,
-            Ten,
-            Jack,
-            Queen,
-            King,
-            Ace,
-
-            Count,
-        }
-
-        public enum CardSuit
-        {
-            Hidden = -1,
-            Clubs = 0,
-            Spades,
-            Hearts,
-            Diamonds,
-
-            Count,
-        }
-
-        public enum HandRank
-        {
-            HighCard,
-            Pair,
-            TwoPair,
-            ThreeOfAKind,
-            Straight,
-            Flush,
-            FullHouse,
-            FourOfAKind,
-            StraightFlush,
-            RoyalFlush
-        }
-
-        public class PlayingCard
-        {
-            public CardType m_Type = CardType.Two;
-            public CardSuit m_Suit = CardSuit.Clubs;
-
-            public PlayingCard(CardType type, CardSuit suit)
-            {
-                m_Type = type;
-                m_Suit = suit;
-            }
-        }
-
-        public class CardsDeck
-        {
-            public List<PlayingCard> m_Cards = new List<PlayingCard>();
-
-            public List<PlayingCard> ShuffleDeck(List<PlayingCard> Deck)
-            {
-                System.Random RNG = new System.Random();
-                for (int i = 0; i < Deck.Count; i++)
-                {
-                    var temp = Deck[i];
-                    var index = RNG.Next(0, Deck.Count);
-                    Deck[i] = Deck[index];
-                    Deck[index] = temp;
-                }
-                return Deck;
-            }
-            public void ShuffleDeck()
-            {
-                m_Cards = ShuffleDeck(m_Cards);
-            }
-
-            public void LogAllCards()
-            {
-                for (int i = 0;i < m_Cards.Count; i++)
-                {
-                    FrostBoundServer.Logger.Log($"{i}. {m_Cards[i].m_Type} of {m_Cards[i].m_Suit}");
-                }
-            }
-
-            public void AddCard(CardType Type, CardSuit Suit)
-            {
-                m_Cards.Add(new PlayingCard(Type, Suit));
-            }
-            public void AddCard(int Type, int Suit)
-            {
-                AddCard((CardType)Type, (CardSuit)Suit);
-            }
-
-            public void PopulateCards()
-            {
-                m_Cards.Clear();
-                for (int iCardType = 0; iCardType < (int)CardType.Count; iCardType++)
-                {
-                    for (int iSuit = 0; iSuit < (int)CardSuit.Count; iSuit++)
-                    {
-                        AddCard(iCardType, iSuit);
-                    }
-                }
-            }
-        }
         public class PropData
         {
             public string prefabname { get; set; }
@@ -3453,22 +2532,6 @@ namespace FrostBoundServer
                     return LootTable.GetRandomItemPrefab();
                 }
                 return string.Empty;
-            }
-        }
-
-        public class LeaderData
-        {
-            public int m_ID = 0;
-            public int m_Score = 0;
-            public ClothingData m_ClothingData = new ClothingData();
-
-            public LeaderData(){}
-
-            public LeaderData(PlayerData PlayerData, int Score = 0)
-            {
-                m_ID = PlayerData.m_PlayerID;
-                m_Score = Score;
-                m_ClothingData = PlayerData.m_VisualData.m_ClothingData.GetCopy();
             }
         }
 

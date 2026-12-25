@@ -34,6 +34,8 @@ try {
         Get-ChildItem "$root/$dir" -Directory -Exclude bin,obj,Tests | Copy-Item -Destination $dir -Recurse
     }
     Copy-Item "$root/Packaging","$root/ModAssets","$root/dependencies","$root/LICENSE" . -Recurse
+    New-Item -ItemType Directory Checks | Out-Null
+    Copy-Item "$root/Checks/Localization.ps1" Checks
     Copy-Item "$root/.github/scripts" scripts -Recurse
     Write-Host 'Building isolated packaging baseline'
     Build-Package Build
@@ -46,6 +48,10 @@ try {
         'RelayProbe.Tests' = {
             $null = Invoke-Checked dotnet @('build','RelayProbe/Tests','-c','Release','-clp:ErrorsOnly')
             Invoke-Checked dotnet @('RelayProbe/Tests/bin/Release/net10.0/Tests.dll') $expected
+        }
+        'Client.Localization' = {
+            if ($expected) { $null = Invoke-Checked dotnet @('build','FrostBoundClient','-c','Release','--no-restore','-clp:ErrorsOnly') }
+            Invoke-Checked pwsh ($ps + 'Checks/Localization.ps1') $expected
         }
         'Launcher.Portable' = {
             if ($expected) { Build-Package BuildLauncher }
@@ -79,6 +85,7 @@ try {
         @('Repository.SteamWatch', 'scripts/steam-watch.mjs', 'sent.includes(receipt)', '!sent.includes(receipt)', 'not ok \d+ - retry delivery'),
         @('Repository.SteamWatch', 'scripts/steam-watch.mjs', 'if (!result.ok)', 'if (result.ok)', 'not ok \d+ - Discord errors'),
         @('RelayProbe.Tests', 'RelayProbe/Probe.cs', 'Input.GetKeyDown(KeyCode.Home)', 'Input.GetKeyDown(KeyCode.F8)', 'System.Exception: F8 leaves panel closed'),
+        @('Client.Localization', 'FrostBoundClient/ModText.cs', 'return english.GetValueOrDefault(key, key);', 'return key;', 'Fallback failed'),
         @('Launcher.Portable', 'Packaging/Launcher.cs', 'const string LauncherAsset = "FrostBound-Launcher.exe";', 'const string LauncherAsset = "FrostBound-Setup.exe";', 'Portable update selected the wrong file'),
         @('Launcher.Relay', 'Packaging/RelayCheck.cs', 'status <= -100', 'status < -100', 'Unexpected result for -100'),
         @('Launcher.Removal', 'Packaging/ModRemoval.cs', '"Mods/skycoop",', '', 'Clean install not recognized'),

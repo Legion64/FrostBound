@@ -19,6 +19,7 @@ var tests = new (string Name, Action Run)[]
     ("Inventory.ConcurrentPickup", ConcurrentPickup),
     ("Inventory.DisconnectAndRejoin", DisconnectAndRejoin),
     ("Network.RosterAndTeleport", RosterAndTeleport),
+    ("Network.SandboxPve", GameplayTests.SandboxPve),
     ("Network.CabinTeleport", GameplayTests.CabinTeleport),
     ("Network.RegionTeleport", GameplayTests.RegionTeleport),
     ("Network.FlareLight", GameplayTests.FlareLight),
@@ -27,6 +28,8 @@ var tests = new (string Name, Action Run)[]
     ("Client.TabPointer", GameplayTests.TabPointer),
     ("Network.ReliableDelivery", ReliableDelivery),
     ("Time.SharedSleep", SharedSleep),
+    ("Steam.Invites", () => RoomCheck.Invites(Check)),
+    ("Steam.InviteResolution", () => RoomCheck.InviteResolution(Check)),
     ("Steam.Room", () => RoomCheck.Run(Check))
 };
 

@@ -30,8 +30,6 @@ namespace FrostBoundClient
         public static bool s_NoSyncFlag = false;
         public static Vector3 s_LastPickedGearPosition = Vector3.zero;
         public static Quaternion s_LastPickedGearRotation = Quaternion.identity;
-        public static List<Vector3> s_SpawnersMarkers = new List<Vector3>();
-        public static List<GameObject> s_SpawnersMarkersObjects = new List<GameObject>();
 
         public static List<GearPickedElement> s_GearQueue = new List<GearPickedElement>();
         public static CookingSlot s_LastCookingSlotGearPickedFrom = null;
@@ -238,26 +236,6 @@ namespace FrostBoundClient
                         {
                             TryPickUp(Visual, false);
                         }
-                        Comps.CardGameProp CardGameProp = OBJ.GetComponent<Comps.CardGameProp>();
-                        if(CardGameProp)
-                        {
-                            CardGameProp.TryUse();
-                        }
-                        Comps.TexasHoldEmJoin JoinGame = OBJ.GetComponent<Comps.TexasHoldEmJoin>();
-                        if (JoinGame)
-                        {
-                            JoinGame.TryUse();
-                        }
-                        Comps.TexasHoldEmPlay Play = OBJ.GetComponent<Comps.TexasHoldEmPlay>();
-                        if (Play)
-                        {
-                            Play.TryUse();
-                        }
-                        Comps.PropsEditorVisuzlier Vizual = OBJ.GetComponent<Comps.PropsEditorVisuzlier>();
-                        if (Vizual)
-                        {
-                            Vizual.Place();
-                        }
                         Comps.NetworkPlayer Player = OBJ.GetComponent<Comps.NetworkPlayer>();
                         if (Player)
                         {
@@ -270,17 +248,7 @@ namespace FrostBoundClient
                                 }
                                 else
                                 {
-                                    HUDMessage.AddMessage("Revive yourself first, dummy!", true, true);
-                                }
-                            }
-                            else
-                            {
-                                if(ModMain.Client.m_Config.m_GameMode == "Lobby")
-                                {
-                                    if (PlayersManager.s_InSquad)
-                                    {
-                                        ClientSend.SendInviteToSquad(Player.m_PlayerID);
-                                    }
+                                    HUDMessage.AddMessage(ModText.Get("Revive yourself first, dummy!"), true, true);
                                 }
                             }
                         }
@@ -687,23 +655,6 @@ namespace FrostBoundClient
             }
         }
 
-        public static void ApplyTextureDoner(GameObject Obj, string GearName = "")
-        {
-            if (string.IsNullOrEmpty(GearName))
-            {
-                GearName = Obj.name;
-            }
-            if (GearName == "GEAR_FishKnife")
-            {
-                GameObject TextureDoner = AssetManager.GetAssetFromGame<GameObject>("GEAR_RawCohoSalmon");
-
-                if (TextureDoner)
-                {
-                    Obj.transform.GetChild(0).GetChild(1).GetComponent<Renderer>().material = TextureDoner.transform.GetChild(0).GetComponent<Renderer>().material;
-                }
-            }
-        }
-
         public static void CanLauncherPatch(GearItem __instance)
         {
             if (__instance.name == "GEAR_CanLauncher")
@@ -1104,7 +1055,6 @@ namespace FrostBoundClient
                     GearComp.m_DroppedTime = Data.m_DroppedTime;
                     GearComp.m_FinishProcessAt = Data.m_FinishProcessTime;
 
-                    GearsSync.ApplyTextureDoner(GearObject);
 
                     PdidTable.RuntimeRegister(GUIDObj, Data.m_GUID);
                 }
@@ -1576,7 +1526,7 @@ namespace FrostBoundClient
         public static void PickUpFailed()
         {
             GameAudioManager.PlayGUIError();
-            HUDMessage.AddMessage("Failed, gear no longer exist!", true, true);
+            HUDMessage.AddMessage(ModText.Get("Failed, gear no longer exist!"), true, true);
             CanclePickingUp();
         }
 
@@ -1833,8 +1783,6 @@ namespace FrostBoundClient
             internal static void Postfix(FlareItem __instance, string text)
             {
                 if (!ModMain.IsMultiplayer()) { return; }
-
-
 
                 FlareItemSaveDataProxy data = Utils.DeserializeObject<FlareItemSaveDataProxy>(text);
                 float HoursPassed = 0;

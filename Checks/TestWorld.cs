@@ -18,9 +18,10 @@ sealed class TestWorld : IDisposable
         Server.StartServer(0, maxPlayers: 8);
     }
 
-    public VirtualPlayer Connect(string name)
+    public VirtualPlayer Connect(string name, bool owner = false)
     {
         var player = new VirtualPlayer(this, name);
+        if (owner) Server.ExpectRoomOwner(player.Network.Port);
         players.Add(player);
         player.Join();
         return player;

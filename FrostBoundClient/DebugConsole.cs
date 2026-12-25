@@ -48,9 +48,10 @@ namespace FrostBoundClient
 
         public static void RegisterCommands()
         {
+            uConsole.RegisterCommand("sv_cmd", new Action(SV_CMD));
+#if DEBUG
             uConsole.RegisterCommand("recursiveDebug", new Action(RecursiveDebug));
             uConsole.RegisterCommand("mimic", new Action(RecursiveDebug));
-            uConsole.RegisterCommand("sv_cmd", new Action(SV_CMD));
             uConsole.RegisterCommand("spawn", new Action(Spawn));
             uConsole.RegisterCommand("give", new Action(GiveIlegalGear));
             uConsole.RegisterCommand("campfire", new Action(GiveCampfireKit));
@@ -64,6 +65,7 @@ namespace FrostBoundClient
             uConsole.RegisterCommand("checksave", new Action(CheckSave));
             uConsole.RegisterCommand("ripnaratives", new Action(RIPNaratives));
             uConsole.RegisterCommand("nextframe", new Action(NextFrame));
+#endif
         }
 
         public static void GiveIlegalGear()

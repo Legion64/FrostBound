@@ -14,7 +14,7 @@ internal sealed class SimulatedSteam : IRoomNetwork
     }
     static readonly ConcurrentDictionary<ulong,SimulatedSteam> Rooms = new();
     static int sequence;
-    readonly ulong id = (ulong)Interlocked.Increment(ref sequence);
+    readonly ulong id = 0x0186000000000000UL | (uint)Interlocked.Increment(ref sequence);
     readonly ConcurrentQueue<(uint,Pair)> pending = new();
     readonly Dictionary<uint,Pair> links = new();
     volatile Lobby? row;

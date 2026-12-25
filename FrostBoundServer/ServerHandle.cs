@@ -24,9 +24,6 @@ namespace FrostBoundServer
             ServerSend.ServerConfig(Client, ServerInstance.m_Config, ServerInstance.m_Rules);
             ServerSend.SendClientName(Client, Client.Id, NewPlayerName);
 
-
-            ServerInstance.OnPlayersCountChanged();
-
             List<NetPeer> peers = new List<NetPeer>();
             ServerInstance.m_Instance.GetConnectedPeers(peers);
             foreach (NetPeer OtherPeer in peers.ToArray())
@@ -40,7 +37,6 @@ namespace FrostBoundServer
                 }
             }
             ServerSend.SendClientStatus(Client.Id, 1, ServerInstance);
-            ServerSend.SendAssignSquad(Client, !string.IsNullOrEmpty(ServerInstance.m_PlayersData.GetPlayerNameSquadIn(Client.Id)));
         }
 
         public static void ClientPosition(NetPeer Client, NetDataReader Reader, Server ServerInstance)
@@ -96,7 +92,7 @@ namespace FrostBoundServer
                 KillerID = Client.Id;
             }
 
-            if (!ServerInstance.m_Rules.m_PVP && KillerID != VictimID)
+            if (!ServerInstance.m_Rules.m_PVP && (Client.Id != VictimID || KillerID != VictimID))
             {
                 return;
             }
@@ -496,7 +492,6 @@ namespace FrostBoundServer
 
             ServerInstance.m_ScenesData.SendAllGears(SceneName, Client);
             ServerInstance.m_ScenesData.SendAllOpenables(SceneName, Client);
-            ServerInstance.m_ScenesData.SendZone(SceneName, Client);
             ServerInstance.m_ScenesData.SendAllDeathContainers(SceneName, Client);
             ServerInstance.m_ScenesData.SendAllContainerStates(SceneName, Client);
             ServerInstance.m_ScenesData.SendAllProps(SceneName, Client);
@@ -504,62 +499,8 @@ namespace FrostBoundServer
             ServerInstance.m_ScenesData.SendAllHarvested(SceneName, Client);
             ServerInstance.m_ScenesData.SendAllBreakDown(SceneName, Client);
 
-            SceneData SceneData = ServerInstance.m_ScenesData.GetSceneData(SceneName);
-
-            if(SceneData != null)
-            {
-                ServerSend.SendSpawnersMarkers(Client, SceneData.GetGearSpawnersMarkers());
-            }
-
             List<NetPeer> peers = new List<NetPeer>();
             ServerInstance.m_Instance.GetConnectedPeers(peers);
-
-            ServerSend.SendTier(Client, Data.m_Tier);
-
-            if (ServerInstance.m_Rules != null)
-            {
-                if (ServerInstance.m_Rules.m_HUDMode == "DM")
-                {
-                    ServerSend.SendHUDSideBar(Client, 0, "ico_Reload", "GAMEPLAY_SideBarKills", Data.m_Kills.ToString(), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 1, "icoMap_grave", "GAMEPLAY_SideBarDeaths", Data.m_Deaths.ToString(), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 2, "ico_Status_BuffPlus", "GAMEPLAY_SideBarAssists", Data.m_Assists.ToString(), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 3, "", "GAMEPLAY_SideBarScore", ServerInstance.m_PlayersData.GetPlayerScoreString(Client.Id), ServerInstance);
-                    
-                    ServerSend.SendTimerPrefix(Client, "GAMEPLAY_TimeRemaining");
-                }
-                else if (ServerInstance.m_Rules.m_HUDMode == "Shrink")
-                {
-                    ServerSend.SendHUDSideBar(Client, 0, "ico_Reload", "GAMEPLAY_SideBarKills", Data.m_Kills.ToString(), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 1, "ico_knowledge_people", "GAMEPLAY_SideBarPlayersAlive", ServerInstance.m_PlayersData.GetShrinkModeString(), ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 2, ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 3, ServerInstance);
-                }
-                else if (ServerInstance.m_Rules.m_HUDMode == "GunGame")
-                {
-                    ServerSend.SendHUDSideBar(Client, 0, "ico_Reload", "GAMEPLAY_SideBarWeaponTier", Data.GetTierString(ServerInstance), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 1, "ico_xpModeInterloper", "GAMEPLAY_SideBarKillsRequired", Data.GetTierProgressString(ServerInstance), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 2, "", "GAMEPLAY_SideBarScore", ServerInstance.m_PlayersData.GetPlayerScoreString(Client.Id), ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 3, ServerInstance);
-
-                    ServerSend.SendTimerPrefix(Client, "GAMEPLAY_TimeRemaining");
-                }
-                else if(ServerInstance.m_Rules.m_HUDMode == "Lobby")
-                {
-                    ServerSend.SendHUDSideBar(Client, 0, "", "GAMEPLAY_SideNextGameMode", ServerInstance.GetNextGameModeName(), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 1, "", "GAMEPLAY_SideNextMap", ServerInstance.GetNextMapName(), ServerInstance);
-                    ServerSend.SendHUDSideBar(Client, 2, "", "GAMEPLAY_SideBarPlayersAlive", ServerInstance.m_PlayersData.GetPlayersString(), ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 3, ServerInstance);
-                }
-                else
-                {
-                    ServerSend.SendHUDSideBarClear(Client, 0, ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 1, ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 2, ServerInstance);
-                    ServerSend.SendHUDSideBarClear(Client, 3, ServerInstance);
-                    ServerSend.SendTimerPrefix(Client, "");
-                    ServerSend.ClientGameModeTimer(Client, 0);
-                }
-            }
 
             foreach (NetPeer Peer in peers.ToArray())
             {
@@ -580,36 +521,12 @@ namespace FrostBoundServer
                 }
             }
 
-            if (ServerInstance.m_Rules != null && ServerInstance.m_Rules.m_Time > 0)
-            {
-                ServerSend.ClientGameModeTimer(ServerInstance.m_Rules.m_Time, ServerInstance);
-            }
-
             DataStr.V3Quat Point = ServerInstance.m_ScenesData.GetSpawnPoint(SceneName, Client.Id);
             Point = PlayerCommands.Arrival(Client, Data, ServerInstance, Point);
             ServerInstance.m_PlayersData.PlayerMoved(Client.Id, Point.m_Position);
             ServerInstance.m_PlayersData.PlayerRotated(Client.Id, Point.m_Rotation);
 
-            if (ServerInstance.m_Rules.m_HUDMode == "Shrink")
-            {
-                if(SceneData != null && SceneData.m_ActiveZone != null)
-                {
-                    if(SceneData.m_ActiveZone.m_CurrentStageIndex >= 1)
-                    {
-                        ServerInstance.m_PlayersData.SetGameplayState(Client.Id, PlayerData.GamePlayState.Spectator);
-                        ServerSend.SendPlayerRespawn(Client, Point.m_Position, Point.m_Rotation, false);
-                        ServerSend.SendPlayerBecomeSpectator(Client);
-                    }
-                    else
-                    {
-                        ServerSend.SendPlayerRespawn(Client, Point.m_Position, Point.m_Rotation, false);
-                    }
-                }
-            }
-            else
-            {
                 ServerSend.SendPlayerRespawn(Client, Point.m_Position, Point.m_Rotation, false);
-            }
         }
 
         public static void ClientOpenableInteraction(NetPeer Client, NetDataReader Reader, Server ServerInstance)
@@ -811,61 +728,6 @@ namespace FrostBoundServer
             }
         }
 
-        public static void ClientCardGameAction(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            string GUID = Reader.GetString();
-            int State = Reader.GetInt();
-            int GamePlayerID = Reader.GetInt(); // NOT A CLINET ID!!!
-
-            if(State == 0)
-            {
-                CardGamesManager.TryJoinGame(Client, GUID, Client.Id, GamePlayerID, ServerInstance);
-            }else if(State == 1)
-            {
-                CardGamesManager.TryDoAction(GUID, GamePlayerID, "fold");
-            }
-            else if (State == 2)
-            {
-                CardGamesManager.TryDoAction(GUID, GamePlayerID, "check");
-            }
-            else if (State == 3)
-            {
-                CardGamesManager.TryDoAction(GUID, GamePlayerID, "call");
-            }
-            else if (State == 4)
-            {
-                int Raised = Reader.GetInt();
-                CardGamesManager.TryDoAction(GUID, GamePlayerID, "raise", Raised);
-            }
-        }
-
-        public static void ClientFishTalk(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            string Scene = ServerInstance.m_PlayersData.GetPlayer(Client.Id).m_Scene;
-
-            List<NetPeer> peers = new List<NetPeer>();
-            ServerInstance.m_Instance.GetConnectedPeers(peers);
-            foreach (NetPeer Peer in peers.ToArray())
-            {
-                if (ServerInstance.GetPlayerDataByNetPeer(Peer).m_Scene == Scene)
-                {
-                    if(Peer.Id != Client.Id || ServerInstance.m_PlayersData.m_RecursiveDebug)
-                    {
-                        ServerSend.SendFishTalk(Peer, Client.Id);
-                    }
-                }
-            }
-        }
-
-        public static void ClientGetTier(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            PlayerData Player = ServerInstance.GetPlayerDataByNetPeer(Client);
-            if (Player != null)
-            {
-                ServerSend.SendTier(Client, Player.m_Tier);
-            }
-        }
-
         public static void ProcessCMD(Server ServerInstance, string CMD, PlayerData Player = null)
         {
             if (Player != null)
@@ -887,116 +749,10 @@ namespace FrostBoundServer
                         ServerSend.SendPlayerSceneNotification(Peer, true, Peer.Id);
                     }
                     break;
-                case "addtier":
-                    if (Player != null)
-                    {
-                        Player.AddTier(ServerInstance);
-                    }
-                    break;
-                case "removetier":
-                    if (Player != null)
-                    {
-                        Player.RemoveTier(ServerInstance);
-                    }
-                    break;
-                case "addkill":
-                case "addscore":
-                    if (Player != null)
-                    {
-                        Player.AddKill(ServerInstance);
-                    }
-                    break;
-                case "removekill":
-                case "removescore":
-                    if (Player != null)
-                    {
-                        Player.RemoveKill(ServerInstance);
-                    }
-                    break;
-                case "adddeath":
-                    if (Player != null)
-                    {
-                        Player.AddDeath(ServerInstance);
-                    }
-                    break;
-                case "addassist":
-                    if (Player != null)
-                    {
-                        Player.AddAssist(ServerInstance);
-                    }
-                    break;
-                case "nextmap":
-                    ServerInstance.ForceToOver();
-                    break;
-                case "squad":
-                    if (Player != null)
-                    {
-                        ServerInstance.m_PlayersData.CreateRandomSquadForPlayer(Player.m_PlayerID);
-                    }
-                    break;
-                case "join":
-                    if (Player != null)
-                    {
-                        ServerInstance.m_PlayersData.JoinRandomSquad(Player.m_PlayerID);
-                    }
-                    break;
                 case "pvp":
                     ServerInstance.m_Rules.m_PVP = !ServerInstance.m_Rules.m_PVP;
                     ServerSend.SendConfigUpdated(ServerInstance);
                     Logger.Log(ConsoleColor.Green, $"New m_Rules.m_PVP flag is {ServerInstance.m_Rules.m_PVP}");
-                    break;
-                case "gungame":
-                    if(ServerInstance.m_Rules.m_HUDMode != "Lobby")
-                    {
-                        ServerInstance.ForceToOver();
-                    }
-                    ServerInstance.SetNextGameMode("GunGame");
-                    break;
-                case "dm":
-                    if (ServerInstance.m_Rules.m_HUDMode != "Lobby")
-                    {
-                        ServerInstance.ForceToOver();
-                    }
-                    ServerInstance.SetNextGameMode("DM");
-                    break;
-                case "shrink":
-                    if (ServerInstance.m_Rules.m_HUDMode != "Lobby")
-                    {
-                        ServerInstance.ForceToOver();
-                    }
-                    ServerInstance.SetNextGameMode("Shrink");
-                    break;
-                case "nextzone":
-                    ServerInstance.ForceNextZone();
-                    break;
-                case "skipzone":
-                    ServerInstance.ForceNextZone(true);
-                    break;
-                case "zonenodamage":
-                    ServerInstance.ForceZoneNoDamage();
-                    break;
-                case "zonerestart":
-                    ServerInstance.ZoneRestart();
-                    break;
-                case "lobby":
-                    ServerInstance.ForceToOver();
-                    ServerInstance.SetNextGameMode("Lobby");
-                    break;
-                case "newpoint":
-                    NetPeer Client = ServerInstance.GetClient(Player.m_PlayerID);
-                    if (Client != null)
-                    {
-                        DataStr.V3Quat Point = ServerInstance.m_ScenesData.GetSpawnPoint(Player.m_Scene, Player.m_PlayerID);
-                        ServerInstance.m_PlayersData.PlayerMoved(Client.Id, Point.m_Position);
-                        ServerInstance.m_PlayersData.PlayerRotated(Client.Id, Point.m_Rotation);
-                        ServerSend.SendPlayerRespawn(Client, Point.m_Position, Point.m_Rotation);
-                    }
-                    break;
-                case "start":
-                    if(ServerInstance.m_Rules.m_HUDMode == "Lobby")
-                    {
-                        ServerInstance.ForceToOver();
-                    }
                     break;
                 case "cheats":
                 case "cheat":
@@ -1004,12 +760,6 @@ namespace FrostBoundServer
                     ServerInstance.m_Config.m_CheatsAllowed = !ServerInstance.m_Config.m_CheatsAllowed;
                     ServerSend.SendConfigUpdated(ServerInstance);
                     Logger.Log(ConsoleColor.Green, $"New m_Config.m_CheatsAllowed flag is {ServerInstance.m_Config.m_CheatsAllowed}");
-                    break;
-                case "timepause":
-                case "stoptimer":
-                case "timer":
-                    ServerInstance.m_TimePaused = !ServerInstance.m_TimePaused;
-                    Logger.Log(ConsoleColor.Green, $"New ServerInstance.m_TimePaused flag is {ServerInstance.m_TimePaused}");
                     break;
                 case "spectate":
                 case "spectator":
@@ -1077,213 +827,10 @@ namespace FrostBoundServer
             }
         }
 
-        public static void ClientSquadHealth(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            PlayerData Player = ServerInstance.GetPlayerDataByNetPeer(Client);
-            float Health = Reader.GetFloat();
-            bool Debuffs = Reader.GetBool();
-            bool KnockedDown = Reader.GetBool();
-            if (Player != null)
-            {
-                PlayersSquad Squad = ServerInstance.m_PlayersData.GetSquadPlayerIn(Player.m_PlayerID);
-                if (Squad != null)
-                {
-                    foreach (int TeammateID in Squad.m_Players)
-                    {
-                        if(TeammateID != Player.m_PlayerID || ServerInstance.m_PlayersData.m_RecursiveDebug)
-                        {
-                            NetPeer OtherClient = ServerInstance.GetClient(TeammateID);
-
-                            if (OtherClient != null)
-                            {
-                                ServerSend.SendSquadMemberUpdate(OtherClient, Player.m_PlayerID, Health, Debuffs, KnockedDown);
-                            }
-                        }
-                    }
-                }
-            }
-        }
         public static void ClientTilt(NetPeer Client, NetDataReader Reader, Server ServerInstance)
         {
             float Tilt = Reader.GetFloat();
             ServerInstance.m_PlayersData.PlayerTilted(Client.Id, Tilt);
-        }
-
-        public static void ClientRequestPresent(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            bool Bool = Reader.GetBool();
-
-            string GearName = LootTableManager.GetRandomLoot("Present");
-
-            Logger.Log(ConsoleColor.Magenta, $"Client {Client.Id} requrest gear from present giving them {GearName}");
-
-            if (!string.IsNullOrEmpty(GearName))
-            {
-                ServerSend.SendPickUpGear(Client, GearName, "", true);
-            }
-            else
-            {
-                ServerSend.SendPickUpGearFailed(Client);
-            }
-        }
-
-        public static void ClientRequestNewSquad(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            string SquadName = Reader.GetString();
-
-            Logger.Log(ConsoleColor.Magenta, $"Client {Client.Id} requrest creating new squad {SquadName}");
-
-            PlayersSquad Squad = ServerInstance.m_PlayersData.CreateSquad(ServerInstance, SquadName);
-
-            if(Squad == null)
-            {
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.CantCreateSquad);
-            }
-            else
-            {
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.SquadCreated);
-                ServerInstance.m_PlayersData.AddPlayerToSquad(SquadName, Client.Id);
-            }
-        }
-
-        public static void ClientRequestLeaveSquad(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            bool Bool = Reader.GetBool();
-
-            Logger.Log(ConsoleColor.Magenta, $"Client {Client.Id} requrest leaving squad");
-
-            PlayersSquad Squad = ServerInstance.m_PlayersData.GetSquadPlayerIn(Client.Id);
-
-            if (Squad == null)
-            {
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.YouNotInSquad);
-            }
-            else
-            {
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.YouLeftSquad);
-
-                string SquadNameToDismember = Squad.m_Name;
-                ServerInstance.m_PlayersData.RemovePlayerFromSquad(Squad.m_Name, Client.Id);
-
-                if (Squad.m_Players.Count == 0)
-                {
-                    ServerSend.SendSquadEliminated(ServerInstance, SquadNameToDismember);
-                    Logger.Log(ConsoleColor.Cyan, $"[Squads] Squad {SquadNameToDismember} was dismembered, no players left.");
-                    ServerInstance.m_PlayersData.m_Squads.Remove(SquadNameToDismember);
-                }
-            }
-        }
-
-        public static void ClientInviteToSquad(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            int OtherClient_ID = Reader.GetInt();
-
-
-            PlayersSquad Squad = ServerInstance.m_PlayersData.GetSquadPlayerIn(Client.Id);
-
-            if (Squad == null)
-            {
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.YouNotInSquad);
-            }
-            else
-            {
-                Logger.Log(ConsoleColor.Magenta, $"Client {Client.Id} trying to invite {OtherClient_ID} to squad {Squad.m_Name}");
-
-                PlayersSquad OtherSquad = ServerInstance.m_PlayersData.GetSquadPlayerIn(OtherClient_ID);
-
-                if(OtherSquad != null)
-                {
-                    ServerSend.SendSquadResponce(Client, Packet.SquadResponce.TheyAlreadyInSquad);
-                }
-                else
-                {
-                    if (ServerInstance.m_PlayersData.PlayerIsInvitedBySomeone(OtherClient_ID))
-                    {
-                        ServerSend.SendSquadResponce(Client, Packet.SquadResponce.YouCantInviteThemATM);
-                    }
-                    else
-                    {
-                        PlayerData Player = ServerInstance.GetPlayerDataByNetPeer(Client);
-
-                        if (Player != null)
-                        {
-                            if (Player.m_SquadInvitesSent > 0)
-                            {
-                                if(Player.m_LastInviteTime.AddSeconds(5) < DateTime.UtcNow)
-                                {
-                                    Player.m_SquadInvitesSent = 0;
-                                }
-                            }
-                            Player.m_LastInviteTime = DateTime.UtcNow;
-                            Player.m_SquadInvitesSent++;
-
-                            if(Player.m_SquadInvitesSent <= 3)
-                            {
-                                if (Squad.m_Players.Count < PlayersDataManager.c_SquadLimit)
-                                {
-                                    ServerInstance.m_PlayersData.InvitePlayerToSquad(Squad.m_Name, OtherClient_ID);
-                                }
-                                else
-                                {
-                                    ServerSend.SendSquadResponce(Client, Packet.SquadResponce.SquadIsFull);
-                                }
-                            }
-                            else
-                            {
-                                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.YouInvitedTooMuch);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        public static void ClientAcceptInviteToSquad(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            string SquadName = Reader.GetString();
-
-            Logger.Log(ConsoleColor.Magenta, $"Client {Client.Id} trying accept invite to squad {SquadName}");
-
-            PlayersSquad Squad = ServerInstance.m_PlayersData.GetSquad(SquadName);
-
-            if (Squad == null)
-            {
-                Logger.Log(ConsoleColor.Magenta, $"Squad {SquadName} not exist");
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.SquadNotExist);
-            }
-            else
-            {
-                if (!Squad.PlayerIsInvited(Client.Id))
-                {
-                    ServerSend.SendSquadResponce(Client, Packet.SquadResponce.YouAreNotInvited);
-                }
-                else
-                {
-                    ServerInstance.m_PlayersData.AcceptInviteToSquad(SquadName, Client.Id);
-                }
-            }
-        }
-
-        public static void ClientRefuseJoinToSquad(NetPeer Client, NetDataReader Reader, Server ServerInstance)
-        {
-            string SquadName = Reader.GetString();
-
-            Logger.Log(ConsoleColor.Magenta, $"Client {Client.Id} refuse invite to squad {SquadName}");
-
-            PlayersSquad Squad = ServerInstance.m_PlayersData.GetSquad(SquadName);
-
-            if (Squad == null)
-            {
-                Logger.Log(ConsoleColor.Magenta, $"Squad {SquadName} not exist");
-                ServerSend.SendSquadResponce(Client, Packet.SquadResponce.SquadNotExist);
-            }
-            else
-            {
-                if (Squad.PlayerIsInvited(Client.Id))
-                {
-                    Squad.RemoveInvite(Client.Id);
-                }
-            }
         }
 
         public static void ClientBloodLosses(NetPeer Client, NetDataReader Reader, Server ServerInstance)

@@ -26,6 +26,7 @@ sealed class VirtualPlayer : IDisposable
     public DataStr.PlayerData State => world.Server.m_PlayersData.GetPlayer(id);
     public int Roster { get; private set; }
     public int RosterReplies { get; private set; }
+    public bool Pvp { get; private set; }
     public string Error { get; private set; }
     public string Destination { get; private set; }
     public Vector3 Location { get; private set; }
@@ -110,8 +111,13 @@ sealed class VirtualPlayer : IDisposable
                 Send(Packet.Type.Welcome, w => w.Put(name));
                 break;
             case Packet.Type.CFG:
-                Check(reader.GetConfig().m_Seed == 23 && reader.GetRules() != null, name + " sandbox config");
+                Check(reader.GetConfig().m_Seed == 23, name + " sandbox config");
+                Pvp = reader.GetRules().m_PVP;
                 ready = true;
+                break;
+            case Packet.Type.ServerConfigUpdated:
+                reader.GetConfig();
+                Pvp = reader.GetRules().m_PVP;
                 break;
             case Packet.Type.ClientRequestRespawn:
                 SpawnPosition = reader.GetVector3();

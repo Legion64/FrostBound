@@ -381,59 +381,6 @@ namespace FrostBoundClient
             }
         }
 
-        [HarmonyLib.HarmonyPatch(typeof(Panel_Map), "ToggleWorldMap")]
-        private static class Panel_Map_ToggleWorldMap
-        {
-            private static void Postfix(Panel_Map __instance)
-            {
-                if (!ModMain.IsMultiplayer()) { return; }
-
-                foreach (GameObject Obj in GearsSync.s_SpawnersMarkersObjects)
-                {
-                    if (Obj)
-                    {
-                        UISprite Sprite = Obj.GetComponent<UISprite>();
-                        if (Sprite)
-                        {
-                            Sprite.enabled = !__instance.IsWorldMapActive();
-                        }
-                    }
-                }
-            }
-        }
-
-        [HarmonyLib.HarmonyPatch(typeof(Panel_Map), "ResetToNormal")]
-        private static class Panel_Map_ResetToNormal
-        {
-            private static void Postfix(Panel_Map __instance)
-            {
-                if (!ModMain.IsMultiplayer()) { return; }
-
-                foreach (GameObject Obj in GearsSync.s_SpawnersMarkersObjects)
-                {
-                    if (Obj)
-                    {
-                        UISprite Sprite = Obj.GetComponent<UISprite>();
-                        if (Sprite)
-                        {
-                            Sprite.enabled = __instance.m_RegionSelectedIndex == __instance.GetIndexOfCurrentScene();
-                        }
-                    }
-                }
-                foreach (GameObject Obj in SpawnPointEditor.m_MapMarkers)
-                {
-                    if (Obj)
-                    {
-                        UISprite Sprite = Obj.GetComponent<UISprite>();
-                        if (Sprite)
-                        {
-                            Sprite.enabled = __instance.m_RegionSelectedIndex == __instance.GetIndexOfCurrentScene();
-                        }
-                    }
-                }
-            }
-        }
-
         [HarmonyLib.HarmonyPatch(typeof(Panel_Map), "Enable", new System.Type[] { typeof(bool) })]
         private static class Panel_Map_Enable
         {
@@ -443,7 +390,7 @@ namespace FrostBoundClient
 
                 if (enable)
                 {
-                    bool CanUseMap = ModMain.s_MapEditor || ModMain.Client.m_Rules.m_CanUseMap;
+                    bool CanUseMap = ModMain.Client.m_Rules.m_CanUseMap;
 
                     if (CanUseMap)
                     {
@@ -467,7 +414,7 @@ namespace FrostBoundClient
             {
                 if (!ModMain.IsMultiplayer()) { return; }
 
-                bool CanUseMap = ModMain.s_MapEditor || ModMain.Client.m_Rules.m_CanUseMap;
+                bool CanUseMap = ModMain.Client.m_Rules.m_CanUseMap;
 
                 if (CanUseMap)
                 {
@@ -483,14 +430,14 @@ namespace FrostBoundClient
                                     OtherPlayerArrow.name = $"PlayerIcon_{Player.m_PlayerID}";
                                     OtherPlayerArrow.transform.localScale = new Vector3(0.8f, 0.8f, 1);
                                     OtherPlayerArrow.transform.SetSiblingIndex(0);
-                                    Comps.TeammateMapIcon TMI = OtherPlayerArrow.AddComponent<Comps.TeammateMapIcon>();
+                                    Comps.SpectatorMapIcon TMI = OtherPlayerArrow.AddComponent<Comps.SpectatorMapIcon>();
                                     if (TMI)
                                     {
                                         TMI.m_IndexHandler = Player.m_PlayerID;
                                         TMI.m_Sprite = OtherPlayerArrow.GetComponent<UISprite>();
                                         if (TMI.m_Sprite)
                                         {
-                                            TMI.m_Sprite.color = Color.green;
+                                            TMI.m_Sprite.enabled = false;
                                         }
                                         TMI.m_Panel = __instance;
                                     }
@@ -499,97 +446,6 @@ namespace FrostBoundClient
                         }
                         __instance.m_PlayerIcon.SetSiblingIndex(0);
                     }
-                    if (__instance.m_MapElementsTransform.FindChild($"ZoneIcon") == null)
-                    {
-                        GameObject ZoneIconObject = GameObject.Instantiate(__instance.m_PlayerIcon.gameObject, __instance.m_PlayerIcon.parent);
-                        if (ZoneIconObject)
-                        {
-                            ZoneIconObject.SetActive(true);
-                            ZoneIconObject.name = "ZoneIcon";
-                            ZoneIconObject.transform.SetSiblingIndex(0);
-                            Comps.ZoneMapIcon ZMI = ZoneIconObject.AddComponent<Comps.ZoneMapIcon>();
-                            if (ZMI)
-                            {
-                                ZMI.m_Sprite = ZoneIconObject.GetComponent<UISprite>();
-                                ZMI.m_Sprite.atlas = GameModeHUD.s_BaseAtlas;
-                                ZMI.m_Sprite.spriteName = "outerGlow_circle";
-                                if (ZMI.m_Sprite)
-                                {
-                                    ZMI.m_Sprite.color = Color.blue;
-                                }
-                                ZMI.m_Panel = __instance;
-                            }
-                        }
-                        GameObject NextZoneIconObject = GameObject.Instantiate(__instance.m_PlayerIcon.gameObject, __instance.m_PlayerIcon.parent);
-                        if (NextZoneIconObject)
-                        {
-                            NextZoneIconObject.SetActive(true);
-                            NextZoneIconObject.name = "NextZoneIcon";
-                            NextZoneIconObject.transform.SetSiblingIndex(0);
-                            Comps.ZoneMapIcon ZMI = NextZoneIconObject.AddComponent<Comps.ZoneMapIcon>();
-                            if (ZMI)
-                            {
-                                ZMI.m_Sprite = NextZoneIconObject.GetComponent<UISprite>();
-                                ZMI.m_Sprite.atlas = GameModeHUD.s_BaseAtlas;
-                                ZMI.m_Sprite.spriteName = "outerGlow_circle";
-                                ZMI.m_IsNextZone = true;
-                                if (ZMI.m_Sprite)
-                                {
-                                    ZMI.m_Sprite.color = new Color(1, 1, 1, 0.6f);
-                                }
-                                ZMI.m_Panel = __instance;
-                            }
-                        }
-                    }
-                    if (__instance.m_MapElementsTransform.FindChild($"GearSpawnMarker") == null)
-                    {
-                        foreach (Vector3 Position in GearsSync.s_SpawnersMarkers)
-                        {
-                            GameObject GearSpawner = GameObject.Instantiate(__instance.m_PlayerIcon.gameObject, __instance.m_PlayerIcon.parent);
-                            if (GearSpawner)
-                            {
-                                GearSpawner.transform.rotation = Quaternion.identity;
-                                GearSpawner.SetActive(true);
-                                GearSpawner.name = "GearSpawnMarker";
-                                GearSpawner.transform.localScale = new Vector3(0.5f, 0.5f, 1);
-                                GearSpawner.transform.localPosition = __instance.WorldPositionToMapPosition(__instance.m_UnlockedRegionNames[__instance.m_RegionSelectedIndex], Position);
-
-                                UISprite Sprite = GearSpawner.GetComponent<UISprite>();
-                                Sprite.atlas = GameModeHUD.s_BaseAtlas;
-                                Sprite.spriteName = "icoMap_Generic";
-                                Sprite.color = Color.magenta;
-                                GearsSync.s_SpawnersMarkersObjects.Add(GearSpawner);
-                            }
-                        }
-                    }
-
-                    if (ModMain.s_MapEditor)
-                    {
-                        for (int i = SpawnPointEditor.m_MapMarkers.Count - 1; i >= 0; i--)
-                        {
-                            UnityEngine.Object.Destroy(SpawnPointEditor.m_MapMarkers[i]);
-                        }
-                        SpawnPointEditor.m_MapMarkers.Clear();
-                        foreach (DataStr.V3Quat V3Q in SpawnPointEditor.m_Points)
-                        {
-                            GameObject PlayerSpawner = GameObject.Instantiate(__instance.m_PlayerIcon.gameObject, __instance.m_PlayerIcon.parent);
-                            if (PlayerSpawner)
-                            {
-                                PlayerSpawner.transform.rotation = Quaternion.identity;
-                                PlayerSpawner.SetActive(true);
-                                PlayerSpawner.name = "PlayerSpawner";
-                                PlayerSpawner.transform.localScale = new Vector3(0.5f, 0.5f, 1);
-                                PlayerSpawner.transform.localPosition = __instance.WorldPositionToMapPosition(__instance.m_UnlockedRegionNames[__instance.m_RegionSelectedIndex], V3Q.m_Position.ConvertToUnity());
-
-                                UISprite Sprite = PlayerSpawner.GetComponent<UISprite>();
-                                Sprite.atlas = GameModeHUD.s_BaseAtlas;
-                                Sprite.spriteName = "ico_knowledge_people";
-                                Sprite.color = Color.green;
-                                SpawnPointEditor.m_MapMarkers.Add(PlayerSpawner);
-                            }
-                        }
-                    }
-
                     string mapNameOfCurrentScene = __instance.GetMapNameOfCurrentScene();
                     if (!string.IsNullOrEmpty(mapNameOfCurrentScene))
                     {
@@ -1018,7 +874,7 @@ namespace FrostBoundClient
 
                 if (GameManager.GetBrokenBody().HasAffliction && ModMain.Client != null && ModMain.Client.m_Rules.m_PlayerCanBeKnocked)
                 {
-                    HUDMessage.AddMessage("You can't do this while knocked down", true, true);
+                    HUDMessage.AddMessage(ModText.Get("You can't do this while knocked down"), true, true);
                     GameAudioManager.PlayGUIError();
                     return false;
                 }
@@ -1034,7 +890,7 @@ namespace FrostBoundClient
 
                 if (GameManager.GetBrokenBody().HasAffliction && ModMain.Client != null && ModMain.Client.m_Rules.m_PlayerCanBeKnocked)
                 {
-                    HUDMessage.AddMessage("You can't do this while knocked down", true, true);
+                    HUDMessage.AddMessage(ModText.Get("You can't do this while knocked down"), true, true);
                     GameAudioManager.PlayGUIError();
                     return false;
                 }
@@ -1117,7 +973,7 @@ namespace FrostBoundClient
                 if (!ModMain.IsMultiplayer()) { return true; }
 
 
-                return PlayersManager.GiveoutStartingGear(PlayersManager.m_LocalPlayerData.m_Tier);
+                return PlayersManager.GiveoutStartingGear();
             }
         }
         [HarmonyLib.HarmonyPatch(typeof(Panel_LifeAfterDeath), "Enable")]
@@ -1164,7 +1020,7 @@ namespace FrostBoundClient
                     GameManager.GetConditionComponent().ResetAudio();
                     ClientSend.SendRespawnRequest();
                     MenuHook.RemovePleaseWait();
-                    MenuHook.DoPleaseWait("FrostBound", "Loading game...");
+                    MenuHook.DoPleaseWait("FrostBound", ModText.Get("Loading game..."));
                     return false;
                 }
 

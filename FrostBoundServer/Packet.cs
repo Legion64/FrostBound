@@ -8,129 +8,86 @@ namespace FrostBoundServer
 {
     public static class Packet
     {
+        // Retired message IDs stay reserved so later packets retain their wire values.
         public enum Type
         {
             Welcome = 0,
-            CFG,
-            ClientPosition,
-            ClientRotation,
-            ClientScene,
-            ClientHoldigGear,
-            ClientCrouch,
-            ClientAction,
-            ClientFire,
-            ClientDamageOtherClient,
-            ClientProjectile,
-            ClientDied,
-            ClientRevived,
-            KillFeedMessage,
-            ClientProjectileThrow,
-            ClientName,
-            ClientRequestRespawn,
-            ClientInjectedItem,
-            ClientRemoveInjectedItem,
-            ClientEraceAllInjectedItems,
-            ClientGettingDamage,
-            ClientSendGear,
-            ClientPickUpGear,
-            ClientRemoveGear,
-            ClientLoadedScene,
-            ClientOpenableInteraction,
-            ClientClothing,
-            ClientZoneUpdated,
-            ClientGameModeTimer,
-            ClientHUDSideBar,
-            ClientHUDSideBarUpdate,
-            ClientFreeze,
-            ServerConfigUpdated,
-            ServerChangesMap,
-            ServerLeaders,
-            ClientTryInteract,
-            ClientVehicleSeat,
-            ClientInVehicle,
-            ClientStatusMessage,
-            ClientDeathPackAdded,
-            ClientDeathPackRemoved,
-            ClientContainerOpen,
-            ClientUpdateContainerData,
-            ServerContainerDataArrived,
-            ClientFinishInteract,
-            ClientSetInteraction,
-            ClientContainerStateUpdated,
-            ClientHUDTimerPrefix,
-            ClientRespawnAsSpectator,
-            ClientSpawnProp,
-            ClientRemoveProp,
-            ClientCardGameAction,
-            ClientCardJoinGame,
-            ClientCardGameTurn,
-            ClientCardGamePokerUpdate,
-            ClientFishTalk,
-            ClientGetTier,
-            ClientSV_CMD,
-            ClientSquadHealth,
-            ClientAssignSquad,
-            ServerRequestSquadHealth,
-            ClientTilt,
-            ServerSquadEliminated,
-            ClientRequestPresent,
-            ServerGearSpawnerMarker,
-            ServerSquadMemberLeft,
-            ClientRequestNewSquad,
-            ServerSquadResponce,
-            ClientRequestLeaveSquad,
-            ServerSquadCreated,
-            ClientInviteToSquad,
-            ClientAcceptInviteToSquad,
-            ClientRefuseJoinToSquad,
-            ClientMoveProp,
-            ClientBloodLosses,
-            ClientReviveRequest,
-            ClientChatMessage,
-            ServerUpdateInGameTime,
-            ClientStartFire,
-            ClientAddFuel,
-            ClientTakeTorch,
-            ClientDismantleCampfire,
-            ClientCharcoalCollect,
-            ClientRequestFreeCookingSlot,
-            ClientGearCookingInteration,
-            ClientGearSetRecipe,
-            ServerGearBeingCookedProgress,
-            ServerWaterRefund,
-            ServerWeather,
-            ClientHarvest,
-            ClientBreakDown,
-            ClientIsWorking,
-            ClientWaterSourceInteraction,
-            ClientWaterSourceTakeWater,
-            ServerAnimalControlRequest,
-            ClientAnimalControlReply,
-            ServerAnimalRemoved,
-            ClientCheatSpawnAnimal,
-            ClientAnimalDamage,
-            ClientAnimalAddArrow,
-            ClientRequestAnimalArrows,
-            ClientAnimalCorpse,
-            PickupResult,
-            Roster,
-            Teleport,
-        }
-
-        public enum SquadResponce
-        {
-            CantCreateSquad,
-            SquadCreated,
-            YouNotInSquad,
-            YouLeftSquad,
-            YouAlreadyInSquad,
-            YouAreNotInvited,
-            InviteSent,
-            SquadNotExist,
-            SquadIsFull,
-            TheyAlreadyInSquad,
-            YouCantInviteThemATM,
-            YouInvitedTooMuch,
+            CFG = 1,
+            ClientPosition = 2,
+            ClientRotation = 3,
+            ClientScene = 4,
+            ClientHoldigGear = 5,
+            ClientCrouch = 6,
+            ClientAction = 7,
+            ClientFire = 8,
+            ClientDamageOtherClient = 9,
+            ClientProjectile = 10,
+            ClientDied = 11,
+            ClientRevived = 12,
+            KillFeedMessage = 13,
+            ClientProjectileThrow = 14,
+            ClientName = 15,
+            ClientRequestRespawn = 16,
+            ClientInjectedItem = 17,
+            ClientRemoveInjectedItem = 18,
+            ClientEraceAllInjectedItems = 19,
+            ClientGettingDamage = 20,
+            ClientSendGear = 21,
+            ClientPickUpGear = 22,
+            ClientRemoveGear = 23,
+            ClientLoadedScene = 24,
+            ClientOpenableInteraction = 25,
+            ClientClothing = 26,
+            ServerConfigUpdated = 32,
+            ClientTryInteract = 35,
+            ClientVehicleSeat = 36,
+            ClientInVehicle = 37,
+            ClientStatusMessage = 38,
+            ClientDeathPackAdded = 39,
+            ClientDeathPackRemoved = 40,
+            ClientContainerOpen = 41,
+            ClientUpdateContainerData = 42,
+            ServerContainerDataArrived = 43,
+            ClientFinishInteract = 44,
+            ClientSetInteraction = 45,
+            ClientContainerStateUpdated = 46,
+            ClientRespawnAsSpectator = 48,
+            ClientSpawnProp = 49,
+            ClientRemoveProp = 50,
+            ClientSV_CMD = 57,
+            ClientTilt = 61,
+            ClientMoveProp = 73,
+            ClientBloodLosses = 74,
+            ClientReviveRequest = 75,
+            ClientChatMessage = 76,
+            ServerUpdateInGameTime = 77,
+            ClientStartFire = 78,
+            ClientAddFuel = 79,
+            ClientTakeTorch = 80,
+            ClientDismantleCampfire = 81,
+            ClientCharcoalCollect = 82,
+            ClientRequestFreeCookingSlot = 83,
+            ClientGearCookingInteration = 84,
+            ClientGearSetRecipe = 85,
+            ServerGearBeingCookedProgress = 86,
+            ServerWaterRefund = 87,
+            ServerWeather = 88,
+            ClientHarvest = 89,
+            ClientBreakDown = 90,
+            ClientIsWorking = 91,
+            ClientWaterSourceInteraction = 92,
+            ClientWaterSourceTakeWater = 93,
+            ServerAnimalControlRequest = 94,
+            ClientAnimalControlReply = 95,
+            ServerAnimalRemoved = 96,
+            ClientCheatSpawnAnimal = 97,
+            ClientAnimalDamage = 98,
+            ClientAnimalAddArrow = 99,
+            ClientRequestAnimalArrows = 100,
+            ClientAnimalCorpse = 101,
+            PickupResult = 102,
+            Roster = 103,
+            Teleport = 104,
         }
 
         public enum TypeVoice
@@ -551,24 +508,6 @@ namespace FrostBoundServer
             return Data;
         }
 
-        public static void Put(this NetDataWriter Writer, DataStr.LeaderData Data)
-        {
-            Writer.Put(Data.m_ID);
-            Writer.Put(Data.m_Score);
-            Writer.Put(Data.m_ClothingData);
-        }
-
-        public static DataStr.LeaderData GetLeaderData(this NetDataReader Reader)
-        {
-            DataStr.LeaderData Data = new DataStr.LeaderData();
-
-            Data.m_ID = Reader.GetInt();
-            Data.m_Score = Reader.GetInt();
-            Data.m_ClothingData = Reader.GetClothingData();
-
-            return Data;
-        }
-
         public static void Put(this NetDataWriter Writer, DateTime Data)
         {
             Writer.Put(Data.ToUniversalTime().Ticks);
@@ -579,34 +518,6 @@ namespace FrostBoundServer
             long Ticks = Reader.GetLong();
 
             return new DateTime(Ticks, DateTimeKind.Utc);
-        }
-
-        public static void Put(this NetDataWriter Writer, DataStr.DangerCircleShrinkStateData Data)
-        {
-            Writer.Put(Data.m_StartShrinkingTime);
-            Writer.Put(Data.m_EndShrinkingTime);
-
-            Writer.Put(Data.m_PreviousRadius);
-            Writer.Put(Data.m_NewRadius);
-
-            Writer.Put(Data.m_PreviousCenter);
-            Writer.Put(Data.m_NewCenter);
-        }
-
-        public static DataStr.DangerCircleShrinkStateData GetZoneStage(this NetDataReader Reader)
-        {
-            DataStr.DangerCircleShrinkStateData Data = new DataStr.DangerCircleShrinkStateData();
-
-            Data.m_StartShrinkingTime = Reader.GetTime();
-            Data.m_EndShrinkingTime = Reader.GetTime();
-
-            Data.m_PreviousRadius = Reader.GetFloat();
-            Data.m_NewRadius = Reader.GetFloat();
-
-            Data.m_PreviousCenter = Reader.GetVector3();
-            Data.m_NewCenter = Reader.GetVector3();
-
-            return Data;
         }
 
         public static DataStr.WeatherSyncData GetWeather(this NetDataReader Reader)

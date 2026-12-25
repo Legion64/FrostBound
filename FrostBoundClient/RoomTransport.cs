@@ -33,12 +33,17 @@ internal sealed class RoomTransport : IDisposable
     internal const int Mtu = 1120, Capacity = 8;
     const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const byte Challenge = 1, Proof = 2, Accepted = 3, Game = 4, Voice = 5;
-    internal sealed record Lobby(string Code, int Players, bool Locked, string Name, ulong Id, ulong Owner);
+    internal sealed record Lobby(string Code, int Players, bool Locked, string Name, ulong Id, ulong Owner,
+        string PingLocation = "")
+    {
+        internal int EstimatedPingMs { get; set; } = -1;
+    }
     internal volatile Lobby[]? Results;
     internal string? SessionKey { get; private set; }
     internal volatile int LocalPort, RelayCount, VoicePort;
     internal volatile bool Online;
     internal string Group { get; private set; } = "";
+    internal ulong LobbyId { get; private set; }
     internal int Players => IsHost ? 1 + RelayCount : network.Players;
     internal volatile string Error = "";
     internal readonly string Code;
@@ -152,7 +157,8 @@ internal sealed class RoomTransport : IDisposable
                 links.Add(h, new Link(h, target!.Owner));
             }
             // Opaque, shared grouping key. Never put the join code in Steam presence.
-            Group = Convert.ToHexString(SHA256.HashData(BitConverter.GetBytes(network.LobbyId)))[..24];
+            LobbyId = network.LobbyId;
+            Group = Convert.ToHexString(SHA256.HashData(BitConverter.GetBytes(LobbyId)))[..24];
             if (IsHost) Online = true;
             int published = 0;
             while (!stop)

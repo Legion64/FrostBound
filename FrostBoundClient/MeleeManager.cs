@@ -16,8 +16,6 @@ namespace FrostBoundClient
         const string HandPropSearchPath = "/CHARACTER_FPSPlayer/NEW_FPHand_Rig/GAME_DATA/Origin/HipJoint/Chest_Joint/Camera_Weapon_Offset/Shoulder_Joint/Shoulder_Joint_Offset/Right_Shoulder_Joint_Offset/RightClavJoint/RightShoulderJoint/RightElbowJoint/RightWristJoint/RightPalm/right_prop_point/";
 
         public static FPSItem s_DummyFPSItem = null;
-        public static Animator s_FishKnifeAnimator = null;
-        public static AudioSource s_FishAudioSource = null;
 
         public static bool s_MeleeWeaponKeyHeldPreviousFrame = false;
 
@@ -32,7 +30,6 @@ namespace FrostBoundClient
             "GEAR_KnifeScrapMetal",
             "GEAR_Hammer",
             "GEAR_Prybar",
-            "GEAR_FishKnife",
         };
 
         public static bool IsMeleeWeapon(string GearName)
@@ -48,10 +45,6 @@ namespace FrostBoundClient
             {
                 ViewModel.SetActive(true);
 
-                if(WeaponName == "GEAR_FishKnife")
-                {
-                    s_FishKnifeAnimator.SetTrigger("DrawOut");
-                }
             }
         }
         public static void OnMeleeUnEquipped()
@@ -168,24 +161,6 @@ namespace FrostBoundClient
                     }
                 }
 
-                if (AssignExistingViewModel(ParnetObject.transform, "mesh_fishknife", "GEAR_FishKnife") == null)
-                {
-                    GameObject FishKnife = AssignBundleObjectViewModel(ParnetObject.transform, "TalkingFish", "GEAR_FishKnife", new Vector3(-0.03f, 0.05f, 0.01f), new Vector3(-180, 0, 90));
-
-                    if (FishKnife)
-                    {
-                        GearsSync.ApplyTextureDoner(FishKnife, "GEAR_FishKnife");
-                        FishKnife.name = "mesh_fishknife";
-                        FishKnife.SetActive(false);
-                        s_FishKnifeAnimator = FishKnife.transform.GetChild(0).GetComponent<Animator>();
-                        s_FishAudioSource = FishKnife.transform.GetComponent<AudioSource>();
-                        s_FishAudioSource.spatialBlend = 0;
-                        TalkingFish Talker = FishKnife.AddComponent<TalkingFish>();
-                        Talker.m_AudioSource = s_FishAudioSource;
-                        Talker.SetupMoth();
-                    }
-                }
-
                 FindDummy();
             }
         }
@@ -291,7 +266,6 @@ namespace FrostBoundClient
                     FPI.m_WieldAudioEvent = rFPI.m_WieldAudioEvent;
                 }
                 __instance.m_FirstPersonItem = FPI;
-                GearsSync.ApplyTextureDoner(__instance.gameObject);
             }
         }
         [HarmonyLib.HarmonyPatch(typeof(ItemDescriptionPage), "GetEquipButtonLocalizationId")] // Once
@@ -434,58 +408,12 @@ namespace FrostBoundClient
                         Comp.m_ImpactAudio = "Play_StoneImpacts";
                         Bullet.gameObject.AddComponent<Comps.MeleeBulletHandler>().m_GearName = MeleeName;
                     }
-                    if(MeleeName == "GEAR_FishKnife")
-                    {
-                        ClientSend.SendProjectile(Position, Rotation, "Fish");
-                        GameObject SoundObj = AssetManager.GetAssetFromBundle<GameObject>("3DFishHit");
-                        if (SoundObj)
-                        {
-                            if (ModMain.s_AppFocus)
-                            {
-                                GameObject SoundEmitter = UnityEngine.Object.Instantiate<GameObject>(SoundObj, Position, Rotation);
-                                if (SoundEmitter)
-                                {
-                                    SoundEmitter.GetComponent<AudioSource>().Play();
-                                    UnityEngine.Object.Destroy(SoundEmitter, 5);
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
                         ClientSend.SendProjectile(Position, Rotation, "Melee");
-                    }
                 }
             }
             else
             {
                 FrostBound.Logger.Log(ConsoleColor.Red, "s_PistolBulletPrefab is null!");
-            }
-        }
-
-        public static void OnFishStartTalking()
-        {
-            if(GameManager.m_PlayerManager && GameManager.m_PlayerManager.m_ItemInHands && GameManager.m_PlayerManager.m_ItemInHands.name == "GEAR_FishKnife")
-            {
-                if (s_FishKnifeAnimator && s_FishAudioSource)
-                {
-                    if(s_FishKnifeAnimator.GetAnimatorStateName(0, true) != "Talking")
-                    
-                    s_FishAudioSource.Play();
-                    s_FishKnifeAnimator.SetTrigger("Talk");
-                    ClientSend.SendFishTalk();
-                }
-            }
-        }
-
-        public static void FishTalkRollChane()
-        {
-            if (GameManager.m_PlayerManager && GameManager.m_PlayerManager.m_ItemInHands && GameManager.m_PlayerManager.m_ItemInHands.name == "GEAR_FishKnife")
-            {
-                if(UnityEngine.Random.Range(0, 100) < 5)
-                {
-                    OnFishStartTalking();
-                }
             }
         }
 

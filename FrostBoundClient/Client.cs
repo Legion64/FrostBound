@@ -50,14 +50,7 @@ namespace FrostBound
             { (int)Packet.Type.ClientRemoveGear, ClientHandle.ClientRemoveGear },
             { (int)Packet.Type.ClientOpenableInteraction, ClientHandle.ClientOpenableInteraction },
             { (int)Packet.Type.ClientClothing, ClientHandle.ClientClothing },
-            { (int)Packet.Type.ClientZoneUpdated, ClientHandle.ClientZoneUpdated },
-            { (int)Packet.Type.ClientGameModeTimer, ClientHandle.ClientGameModeTimer },
-            { (int)Packet.Type.ClientHUDSideBar, ClientHandle.ClientHUDSideBar },
-            { (int)Packet.Type.ClientHUDSideBarUpdate, ClientHandle.ClientHUDSideBarUpdate },
-            { (int)Packet.Type.ClientFreeze, ClientHandle.ClientFreeze },
             { (int)Packet.Type.ServerConfigUpdated, ClientHandle.ServerConfigUpdated },
-            { (int)Packet.Type.ServerChangesMap, ClientHandle.ServerChangesMap },
-            { (int)Packet.Type.ServerLeaders, ClientHandle.ServerLeaders },
             { (int)Packet.Type.ClientTryInteract, ClientHandle.ClientTryInteract },
             { (int)Packet.Type.ClientInVehicle, ClientHandle.ClientInVehicle },
             { (int)Packet.Type.ClientStatusMessage, ClientHandle.ClientStatusMessage },
@@ -66,25 +59,10 @@ namespace FrostBound
             { (int)Packet.Type.ClientContainerOpen, ClientHandle.ClientContainerOpen },
             { (int)Packet.Type.ServerContainerDataArrived, ClientHandle.ServerContainerDataArrived },
             { (int)Packet.Type.ClientContainerStateUpdated, ClientHandle.ClientContainerStateUpdated },
-            { (int)Packet.Type.ClientHUDTimerPrefix, ClientHandle.ClientHUDTimerPrefix },
             { (int)Packet.Type.ClientRespawnAsSpectator, ClientHandle.ClientRespawnAsSpectator },
             { (int)Packet.Type.ClientSpawnProp, ClientHandle.ClientSpawnProp },
             { (int)Packet.Type.ClientRemoveProp, ClientHandle.ClientRemoveProp },
-            { (int)Packet.Type.ClientCardJoinGame, ClientHandle.ClientJoinGame },
-            { (int)Packet.Type.ClientCardGameTurn, ClientHandle.ClientCardGameTurn },
-            { (int)Packet.Type.ClientCardGamePokerUpdate, ClientHandle.ClientCardGamePokerUpdate },
-            { (int)Packet.Type.ClientFishTalk, ClientHandle.ClientFishTalk },
-            { (int)Packet.Type.ClientGetTier, ClientHandle.ClientGetTier },
-            { (int)Packet.Type.ClientAssignSquad, ClientHandle.ClientAssignSquad },
-            { (int)Packet.Type.ClientSquadHealth, ClientHandle.ClientSquadHealth },
-            { (int)Packet.Type.ServerRequestSquadHealth, ClientHandle.ServerRequestSquadHealth },
             { (int)Packet.Type.ClientTilt, ClientHandle.ClientTilt },
-            { (int)Packet.Type.ServerSquadEliminated, ClientHandle.ServerSquadEliminated },
-            { (int)Packet.Type.ServerGearSpawnerMarker, ClientHandle.ServerGearSpawnerMarker },
-            { (int)Packet.Type.ServerSquadMemberLeft, ClientHandle.ServerSquadMemberLeft },
-            { (int)Packet.Type.ServerSquadResponce, ClientHandle.ServerSquadResponce },
-            { (int)Packet.Type.ServerSquadCreated, ClientHandle.ServerSquadCreated },
-            { (int)Packet.Type.ClientInviteToSquad, ClientHandle.ClientInviteToSquad },
             { (int)Packet.Type.ClientMoveProp, ClientHandle.ClientMoveProp },
             { (int)Packet.Type.ClientBloodLosses, ClientHandle.ClientBloodLosses },
             { (int)Packet.Type.ClientReviveRequest, ClientHandle.ClientReviveRequest },
@@ -156,7 +134,7 @@ namespace FrostBound
                 Logger.Log(ConsoleColor.Red, "Connection failed: " + error);
                 RoomMenu.StopGuest();
                 MenuHook.RemovePleaseWait();
-                MenuHook.DoOKMessage("Connection failed", error.ToString());
+                MenuHook.DoOKMessage(ModText.Get("Connection failed"), error.ToString());
                 m_IsReady = false;
                 m_Instance.Stop();
                 PlayersManager.DestoryPlayers();
@@ -338,7 +316,7 @@ namespace FrostBound
         internal void ConnectRoom(int port)
         {
             MenuHook.RemovePleaseWait();
-            MenuHook.DoPleaseWait("FrostBound", "Connecting to the game...");
+            MenuHook.DoPleaseWait("FrostBound", ModText.Get("Connecting to the game..."));
             m_MyEndPoint = m_Instance.Connect("127.0.0.1", port, RoomMenu.SessionKey);
         }
 

@@ -7,6 +7,56 @@ using Pose = FrostBound.Comps.NetworkPlayer.GearHandPose;
 
 static class GameplayTests
 {
+    public static void SandboxPve()
+    {
+        Check(!new DataStr.GameRules().m_PVP && !new DataStr.GameRulesJson().Load("Sandbox").m_PVP,
+            "missing rules and omitted PvP both default to PvE");
+        Check(new DataStr.GameRulesJson { PVP = true }.Load("Sandbox").m_PVP, "explicit PvP opt-in");
+        Check((int)Packet.Type.ClientDamageOtherClient == 9 && (int)Packet.Type.ClientChatMessage == 76 &&
+            (int)Packet.Type.Roster == 103 && (int)Packet.Type.Teleport == 104, "legacy wire IDs");
+
+        using var world = new TestWorld();
+        var first = world.Connect("First");
+        var second = world.Connect("Second", owner: true);
+        Check(!world.Server.m_Rules.m_PVP && !first.Pvp && !second.Pvp, "Sandbox peers start in PvE");
+        var players = world.Server.m_PlayersData;
+        first.State.m_Position = second.State.m_Position;
+        Check(players.PlayerCanHearOtherPlayer(first.State.m_PlayerID, second.State.m_PlayerID) ==
+            DataStr.PlayerHearing.Proximity, "nearby voice works without squads");
+        first.State.m_Position += Vector3.UnitX * (ServerVoice.c_MaxProximityChatDistance + 1);
+        Check(players.PlayerCanHearOtherPlayer(first.State.m_PlayerID, second.State.m_PlayerID) ==
+            DataStr.PlayerHearing.None, "no squad radio beyond voice range");
+        first.State.m_LastRespawn = second.State.m_LastRespawn = DateTime.UtcNow.AddMinutes(-1);
+        void Hit(int source)
+        {
+            first.Send(Packet.Type.ClientDamageOtherClient, w =>
+            {
+                w.Put(10f);
+                w.Put(second.State.m_PlayerID);
+                w.Put(0);
+                w.Put("GEAR_Knife");
+                w.Put((int)DataStr.DamageType.Knife);
+                w.Put(source);
+            });
+        }
+        // Old clients may still send these retired poker, fish, squad and present messages.
+        foreach (int id in new[] { 51, 55, 58, 63, 66 }) first.Send((Packet.Type)id);
+        first.Send(Packet.Type.ClientSV_CMD, w => w.Put("pvp"));
+        Hit(-1);
+        Hit(second.State.m_PlayerID);
+        int before = first.RosterReplies;
+        first.Send(Packet.Type.Roster);
+        world.Wait(() => first.RosterReplies > before, "roster after retired messages and PvE hits");
+        Check(first.Roster == 2 && second.State.m_Damagers.Count == 0, "no friendly damage or disconnection");
+        Check(!world.Server.m_Rules.m_PVP, "guest cannot enable friendly fire");
+        second.Send(Packet.Type.ClientSV_CMD, w => w.Put("pvp"));
+        world.Wait(() => first.Pvp && second.Pvp, "owner opt-in reaches both peers");
+        Hit(-1);
+        world.Wait(() => second.State.m_Damagers.Count == 1, "same hit with PvP explicitly enabled");
+        second.Send(Packet.Type.ClientSV_CMD, w => w.Put("pvp"));
+        world.Wait(() => !first.Pvp && !second.Pvp, "owner restores PvE for both peers");
+    }
+
     static void Travel(TestWorld world, VirtualPlayer player, VirtualPlayer target,
         SceneTransition transition, string asset, string local)
     {

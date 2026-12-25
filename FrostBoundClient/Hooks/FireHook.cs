@@ -226,7 +226,7 @@ namespace FrostBoundClient
                     {
                         __instance.Enable(false);
                         MenuHook.RemovePleaseWait();
-                        MenuHook.DoPleaseWait("Please wait...", "Dismantle campfire");
+                        MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Dismantle campfire"));
                         FrostBound.Logger.Log($"Send dismantle campfire {GUID}");
                         ClientSend.SendDismantleCampfire(GUID);
                     }
@@ -256,7 +256,7 @@ namespace FrostBoundClient
                     {
                         __instance.Enable(false);
                         MenuHook.RemovePleaseWait();
-                        MenuHook.DoPleaseWait("Please wait...", "Taking charcoal...");
+                        MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Taking charcoal..."));
                         FrostBound.Logger.Log($"Send taking charcoal request {GUID}");
                         ClientSend.SendCharcoalCollect(GUID);
                     }
@@ -269,8 +269,6 @@ namespace FrostBoundClient
                 return false;
             }
         }
-
-
 
         [HarmonyLib.HarmonyPatch(typeof(Panel_GearSelect), "SelectGear")]
         private static class Panel_GearSelect_SelectGear
@@ -333,7 +331,7 @@ namespace FrostBoundClient
                     {
                         __instance.Enable(false);
                         MenuHook.RemovePleaseWait();
-                        MenuHook.DoPleaseWait("Please wait...", "Taking charcoal...");
+                        MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Taking charcoal..."));
                         FrostBound.Logger.Log($"Send taking charcoal request {GUID}");
                         ClientSend.SendCharcoalCollect(GUID);
                         WoodStove Stove = __instance.m_FireplaceInteraction.gameObject.GetComponent<WoodStove>();
@@ -427,10 +425,6 @@ namespace FrostBoundClient
                 if (ModMain.Client != null && ModMain.Client.m_IsReady && !ModMain.Client.m_Rules.m_CanStartFire)
                 {
                     __instance.enabled = false;
-                    if(ModMain.Client != null && ModMain.Client.m_Config.m_GameMode == "Lobby")
-                    {
-                        __instance.gameObject.AddComponent<Comps.ForcedFire>().m_Fire = __instance.Fire;
-                    }
                 }
             }
         }
@@ -970,7 +964,7 @@ namespace FrostBoundClient
             s_PedningCookingCloneData = new CookingCloneData(Gear.name, Utils.SerializeObject(DataProxy));
 
             MenuHook.RemovePleaseWait();
-            MenuHook.DoPleaseWait("Please wait...", "Placing gear to cooking slot...");
+            MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Placing gear to cooking slot..."));
             GearCookingTarget CookingTarget = Gear.gameObject.GetComponent<GearCookingTarget>();
 
             if(CookingTarget == null)
@@ -1309,7 +1303,7 @@ namespace FrostBoundClient
             {
                 s_AnySlotsMode = true;
                 MenuHook.RemovePleaseWait();
-                MenuHook.DoPleaseWait("Please wait...", "Looking for cooking slot");
+                MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Looking for cooking slot"));
                 ClientSend.SendRequestFreeCookingSlot(GUID);
             }
         }
@@ -1320,7 +1314,7 @@ namespace FrostBoundClient
             {
                 s_AnySlotsMode = false;
                 MenuHook.RemovePleaseWait();
-                MenuHook.DoPleaseWait("Please wait...", "Checking cooking slot");
+                MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Checking cooking slot"));
                 ClientSend.SendRequestFreeCookingSlot(GUID, SlotIndex);
             }
         }
@@ -1508,7 +1502,7 @@ namespace FrostBoundClient
         public static void TakeTorchFailed()
         {
             GameAudioManager.PlayGUIError();
-            HUDMessage.AddMessage("Failed, can't take torch!", true, true);
+            HUDMessage.AddMessage(ModText.Get("Failed, can't take torch!"), true, true);
             CancleTakingTorch();
         }
 

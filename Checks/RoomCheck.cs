@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using FrostBound;
 using FrostBoundServer;
 using LiteNetLib;
@@ -6,6 +7,63 @@ using LiteNetLib.Utils;
 
 static class RoomCheck
 {
+    public static void Invites(Action<bool,string> check)
+    {
+        const ulong lobby = 0x018600000000002A;
+        string command = SteamInvite.Connect(lobby, 1);
+        check(command == $"+connect_lobby {lobby}", "publish only the lobby ID");
+        check(SteamInvite.Connect(0, 1) == "" && SteamInvite.Connect(lobby, RoomTransport.Capacity) == "",
+            "clear join information outside a joinable room");
+        check(SteamInvite.Parse($"tld.exe -flag {command}".Split(' ')) == lobby, "launch from invite");
+        foreach (string invalid in new[] { "+connect_lobby", "+connect_lobby 0", "+connect_lobby 76561198000000001",
+                     "+connect_lobby -1", "+connect_lobby 18446744073709551616", $"+connect {lobby}" })
+            check(SteamInvite.Parse(invalid.Split(' ')) == 0, "reject " + invalid);
+
+        byte[] payload = new byte[264];
+        BitConverter.GetBytes(lobby).CopyTo(payload, 0);
+        System.Text.Encoding.UTF8.GetBytes(command).CopyTo(payload, 8);
+        var pin = System.Runtime.InteropServices.GCHandle.Alloc(payload, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            var data = pin.AddrOfPinnedObject();
+            check(SteamInvite.Read(333, data, 16) == lobby, "accepted Steam lobby invite");
+            check(SteamInvite.Read(337, data, 264) == lobby, "accepted Steam rich presence invite");
+            check(SteamInvite.Read(503, data, 16) == 0 && SteamInvite.Read(333, data, 8) == 0 &&
+                SteamInvite.Read(337, data, 16) == 0, "ignore unsolicited or incomplete callbacks");
+        }
+        finally { pin.Free(); }
+    }
+
+    public static void InviteResolution(Action<bool,string> check)
+    {
+        const ulong id = 0x018600000000002A;
+        var locked = new RoomTransport.Lobby("ABCDEFGHJK", 1, true, "Lake", id, 42);
+        var other = locked with { Id = id + 1, Locked = false };
+        check(SteamInvite.SelectLobby(id, new[] { other, locked }) == locked, "match invite by ID despite identical codes");
+        check(SteamInvite.SelectLobby(id, new[] { other }) == null, "expired invite cannot switch rooms");
+        check(SteamInvite.SelectLobby(id, new[] { locked with { Players = RoomTransport.Capacity } }) == null,
+            "room filled after invite");
+        check(SteamInvite.SelectLobby(id, Array.Empty<RoomTransport.Lobby>()) == null, "closed invite");
+
+        var data = Marshal.AllocHGlobal(24);
+        try
+        {
+            Marshal.WriteInt64(data, (long)id);
+            Marshal.WriteInt64(data, 8, (long)id);
+            Marshal.WriteByte(data, 16, 1);
+            check(SteamInvite.LobbyUpdate(id, 505, data, 24) == true, "invited lobby data ready");
+            check(SteamInvite.LobbyUpdate(id + 1, 505, data, 24) == null, "ignore other lobby updates");
+            check(SteamInvite.LobbyUpdate(id, 505, data, 16) == null &&
+                SteamInvite.LobbyUpdate(id, 504, data, 24) == null &&
+                SteamInvite.LobbyUpdate(id, 505, IntPtr.Zero, 24) == null, "ignore incomplete or unrelated events");
+            Marshal.WriteByte(data, 16, 0);
+            check(SteamInvite.LobbyUpdate(id, 505, data, 24) == false, "failed lookup terminates request");
+            Marshal.WriteInt64(data, 8, 42);
+            check(SteamInvite.LobbyUpdate(id, 505, data, 24) == null, "ignore member updates");
+        }
+        finally { Marshal.FreeHGlobal(data); }
+    }
+
     public static void Run(Action<bool,string> check)
     {
         using var s = new Server(new DataStr.ServerConfig{m_Seed=41,m_ServerName="RoomTest",m_GameMode="Sandbox"});
@@ -93,8 +151,15 @@ static class RoomCheck
             Wait(()=>search.Results?.Length==2,"list both lobbies");
             check(search.Results!.Any(x=>x.Name=="Çamlık" && x.Locked && x.Players==1) &&
                   search.Results.Any(x=>x.Name=="Valley" && !x.Locked),"list access and occupancy");
-            var locked = search.Results.Single(x=>x.Locked);
-            var unlocked = search.Results.Single(x=>!x.Locked);
+            RoomTransport.Lobby FromInvite(RoomTransport source)
+            {
+                var command = SteamInvite.Connect(source.LobbyId, source.Players);
+                var id = SteamInvite.Parse(command.Split(' '));
+                return SteamInvite.SelectLobby(id, search.Results) ?? throw new Exception("Invite did not resolve");
+            }
+            var locked = FromInvite(host);
+            var unlocked = FromInvite(open);
+            check(locked.Locked && !unlocked.Locked && locked.Id != unlocked.Id, "invited rooms preserve access mode");
             using var guest = new RoomTransport(new SimulatedSteam(),me.LocalPort,unlocked);
             Wait(()=>guest.RelayCount==1,"open lobby SDR");
             check(guest.SessionKey == open.SessionKey && guest.SessionKey != host.SessionKey,"distinct keys for separate rooms");

@@ -167,19 +167,6 @@ namespace FrostBoundServer
             return ok;
         }
 
-        public List<V3Quat> FilterSpawnPointsByZone(List<V3Quat> SpawnPoints, DataStr.DangerCircleData Zone)
-        {
-            List<V3Quat> FilteredSpawnPoints = new List<V3Quat>();
-            foreach (V3Quat Point in SpawnPoints)
-            {
-                if (Zone.IsInsideZone(Point.m_Position))
-                {
-                    FilteredSpawnPoints.Add(Point);
-                }
-            }
-            return FilteredSpawnPoints;
-        }
-
         public float GetApproximatelyMapSize(List<V3Quat> SpawnPoints)
         {
             if(SpawnPoints.Count < 2)
@@ -232,14 +219,6 @@ namespace FrostBoundServer
 
             List<V3Quat> SpawnPoints = SceneData.m_SpawnPoints;
 
-            if (m_ServerInstance.m_Rules.m_AdvancedSpawnPoints)
-            {
-                if (SceneData.m_ActiveZone != null)
-                {
-                    SpawnPoints = FilterSpawnPointsByZone(SpawnPoints, SceneData.m_ActiveZone);
-                }
-            }
-
             if (SpawnPoints.Count > 0)
             {
                 if (SpawnPoints.Count == 1)
@@ -263,67 +242,10 @@ namespace FrostBoundServer
 
                     if (m_ServerInstance.m_Rules.m_AdvancedSpawnPoints)
                     {
-                        PlayersSquad Squad = m_ServerInstance.m_PlayersData.GetSquadPlayerIn(PlayerID);
-
-                        if (Squad != null)
-                        {
-                            //Logger.Log(ConsoleColor.Green, $"[GetSpawnPoint] Trying to find point close to teamate of squad {Squad.m_Name}");
-                            List<Vector3> TeammatePoints = new List<Vector3>();
-                            foreach (PlayerData PlayerData in PlayersDataManager.GetPlayersOnScene(SceneName, m_ServerInstance, false))
-                            {
-                                if (PlayerData != null && (PlayerData.m_PlayerID != PlayerID || m_ServerInstance.m_PlayersData.m_RecursiveDebug) && Squad.HasPlayer(PlayerData.m_PlayerID) && PlayerData.m_GamePlayState == PlayerData.GamePlayState.Alive)
-                                {
-                                    //Logger.Log(ConsoleColor.Green, $"[GetSpawnPoint] Player {PlayerData.m_PlayerName} is potential teamate");
-                                    TeammatePoints.Add(PlayerData.m_Position);
-                                }
-                            }
-
-                            if (TeammatePoints.Count > 0)
-                            {
-                                V3Quat BestPoint = null;
-                                float BestDistance = float.PositiveInfinity;
-
-                                foreach (V3Quat Point in SceneData.m_SpawnPoints)
-                                {
-                                    float ClosestDistance = float.PositiveInfinity;
-                                    foreach (Vector3 TeamatePoint in TeammatePoints)
-                                    {
-                                        float Dist = Vector3.Distance(Point.m_Position, TeamatePoint);
-                                        if (Dist < ClosestDistance)
-                                        {
-                                            ClosestDistance = Dist;
-                                        }
-                                    }
-
-                                    if (ClosestDistance < BestDistance)
-                                    {
-                                        BestDistance = ClosestDistance;
-                                        BestPoint = Point;
-                                    }
-                                }
-                                if (BestPoint != null)
-                                {
-                                    //Logger.Log(ConsoleColor.Green, $"[GetSpawnPoint] Found closest point to teammate");
-                                    return BestPoint;
-                                }
-                            }
-                            else
-                            {
-                                //Logger.Log(ConsoleColor.Green, $"[GetSpawnPoint] No alive squad teamates, going back to regular spawn search");
-                            }
-                        }
-
-                        //Logger.Log(ConsoleColor.Green, $"[GetSpawnPoint] Searching point away from everyone else...");
-
-
                         foreach (PlayerData PlayerData in PlayersDataManager.GetPlayersOnScene(SceneName, m_ServerInstance, false))
                         {
                             if (PlayerData != null && (PlayerData.m_PlayerID != PlayerID || m_ServerInstance.m_PlayersData.m_RecursiveDebug))
                             {
-                                if (Squad != null && Squad.HasPlayer(PlayerData.m_PlayerID)) // The friend is missing from the preview.
-                                {
-                                    continue;
-                                }
                                 PlayersPositions.Add(PlayerData.m_Position);
                             }
                         }
@@ -552,23 +474,6 @@ namespace FrostBoundServer
             else
             {
                 SceneData.m_Openables.Add(GUID, OpenState);
-            }
-        }
-
-        public void SendZone(string SceneName, NetPeer Client)
-        {
-            SceneData SceneData = GetSceneData(SceneName);
-            if (SceneData == null)
-            {
-                Logger.Log(ConsoleColor.Red, $"[SendZone] called on scene {SceneName} that not exist!");
-                return;
-            }
-
-            if (SceneData.m_ActiveZone != null)
-            {
-                ServerSend.SendZoneUpdate(Client, SceneData.m_ActiveZone.m_Data, SceneData.m_ActiveZone.GetNextCenter(), SceneData.m_ActiveZone.GetNextRadius(), SceneData.m_ActiveZone.m_Config.MapScale.ToVector(), m_ServerInstance);
-                ServerSend.SendTimerPrefix(Client, SceneData.m_ActiveZone.GetTimerPrefix());
-                ServerSend.ClientGameModeTimer(Client, SceneData.m_ActiveZone.GetTimerSeconds());
             }
         }
 
@@ -812,8 +717,6 @@ namespace FrostBoundServer
 
             if (SceneData.m_Props.ContainsKey(GUID))
             {
-                PropData Data = SceneData.m_Props[GUID];
-                OnPropUsed(SceneName, Data);
                 if (Remove)
                 {
                     SceneData.m_Props.Remove(GUID);
@@ -825,34 +728,6 @@ namespace FrostBoundServer
                         {
                             ServerSend.SendPropRemoved(Peer, GUID);
                         }
-                    }
-                }
-            }
-        }
-
-        public void OnPropUsed(string SceneName, PropData PropData)
-        {
-            if(PropData.prefabname == "CardGameTablePrefab")
-            {
-                PropData NewProp = new PropData();
-                NewProp.prefabname = "TexasHoldEmGamePrefab";
-                NewProp.frombundle = true;
-
-                NewProp.position = PropData.position;
-
-                NewProp.rotation = PropData.rotation;
-
-                NewProp.guid = Guid.NewGuid().ToString();
-
-                CardGamesManager.StartNewGame(NewProp.guid, SceneName, m_ServerInstance);
-
-                List<NetPeer> peers = new List<NetPeer>();
-                m_ServerInstance.m_Instance.GetConnectedPeers(peers);
-                foreach (NetPeer Peer in peers.ToArray())
-                {
-                    if (m_ServerInstance.GetPlayerDataByNetPeer(Peer).m_Scene == SceneName)
-                    {
-                        ServerSend.SendPropCreated(Peer, NewProp);
                     }
                 }
             }
@@ -898,12 +773,6 @@ namespace FrostBoundServer
 
             foreach (SceneData Data in m_LoadedScenes.Values.ToList())
             {
-                if (Data.m_ActiveZone != null)
-                {
-                    //Logger.Log($"[UpdateZone] Scene {Data.m_SceneName} has active zone updating it...");
-                    Data.m_ActiveZone.EverySecond();
-                }
-
                 foreach (FireSyncData FireData in Data.m_Fires.Values)
                 {
                     if(FireData.m_FireState == 6)
@@ -1101,7 +970,7 @@ namespace FrostBoundServer
                             float totalDuration = (float)(FallingProp.m_LandTime - FallingProp.m_StartFallTime).TotalSeconds;
                             float elapsed = (float)(DateTime.UtcNow - FallingProp.m_StartFallTime).TotalSeconds;
                             float progress = elapsed / totalDuration;
-                            Vector3 NewPosition = DataStr.Lerp(FallingProp.m_SpawnPosition, FallingProp.m_LandPosition, progress);
+                            Vector3 NewPosition = Vector3.Lerp(FallingProp.m_SpawnPosition, FallingProp.m_LandPosition, progress);
 
                             PropData.position = new Vector3JSON(NewPosition.X, NewPosition.Y, NewPosition.Z);
 
@@ -1123,39 +992,6 @@ namespace FrostBoundServer
                             Data.m_FallingProps.Remove(FallingProp.m_GUID);
                         }
                     }
-                }
-            }
-        }
-
-        public void ForceNextZone(bool withtime = false)
-        {
-            foreach (SceneData Data in m_LoadedScenes.Values.ToList())
-            {
-                if (Data.m_ActiveZone != null)
-                {
-                    Data.m_ActiveZone.ForceNextZone(withtime);
-                }
-            }
-        }
-
-        public void ForceZoneNoDamage()
-        {
-            foreach (SceneData Data in m_LoadedScenes.Values.ToList())
-            {
-                if (Data.m_ActiveZone != null)
-                {
-                    Data.m_ActiveZone.ToggleNoDamage();
-                }
-            }
-        }
-
-        public void ZoneRestart()
-        {
-            foreach (SceneData Data in m_LoadedScenes.Values.ToList())
-            {
-                if (Data.m_ActiveZone != null)
-                {
-                    Data.m_ActiveZone.Restart();
                 }
             }
         }

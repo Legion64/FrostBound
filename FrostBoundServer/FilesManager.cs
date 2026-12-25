@@ -68,44 +68,6 @@ namespace FrostBoundServer
             }
         }
 
-        public static List<DataStr.MinimalPlayersAndGameMode> GetGameModesList()
-        {
-            List <DataStr.MinimalPlayersAndGameMode> GameModes = new List<MinimalPlayersAndGameMode>();
-            string _Path = $"{s_DataDirectory}/{s_GameModesDirectory}";
-
-            if (Directory.Exists(_Path))
-            {
-                foreach (string FilePath in Directory.GetFiles(_Path))
-                {
-                    string FileName = Path.GetFileName(FilePath);
-                    DataStr.GameRules Rule = GetRules(FileName);
-                    DataStr.MinimalPlayersAndGameMode GameMode = new MinimalPlayersAndGameMode();
-
-                    GameMode.GameModeName = Rule.m_HUDMode;
-                    GameMode.MinimalPlayers = Rule.m_MinimalPlayersToPlay;
-
-                    GameModes.Add(GameMode);
-                }
-            }
-            return GameModes;
-        }
-
-        public static List<GameRules> GetGameRulesList()
-        {
-            List<GameRules> Rules = new List<GameRules>();
-            string _Path = $"{s_DataDirectory}/{s_GameModesDirectory}";
-
-            if (Directory.Exists(_Path))
-            {
-                foreach (string FilePath in Directory.GetFiles(_Path))
-                {
-                    string FileName = Path.GetFileName(FilePath);
-                    Rules.Add(GetRules(FileName));
-                }
-            }
-            return Rules;
-        }
-
         public static GameRules GetRules(string GameMode)
         {
             string Path = $"{s_DataDirectory}/{s_GameModesDirectory}/{GameMode}";

@@ -104,16 +104,6 @@ namespace FrostBoundClient
             AddDescriptor("GEAR_JeremiahKnife", Knife);
             AddDescriptor("GEAR_KnifeScrapMetal", Knife);
 
-            WeaponDescripter Fish = new WeaponDescripter();
-            Fish.m_IsMelee = true;
-            Fish.m_PlayerDamage = 25;
-            Fish.m_AnimalDamage = 60;
-            Fish.m_BloodLoss = false;
-            Fish.m_ClothingTearing = false;
-            Fish.m_AttackSpeed = 10f;
-            Fish.m_DamageType = DataStr.DamageType.Knife;
-            AddDescriptor("GEAR_FishKnife", Fish);
-
             WeaponDescripter Stone = new WeaponDescripter();
             Stone.m_PlayerDamage = 5;
             Stone.m_Pain = true;
@@ -314,13 +304,8 @@ namespace FrostBoundClient
                     Player.SetIgnorePhysicsForObject(FlareShot);
                 }
             }
-            else if(ProjectileName == "Melee" || ProjectileName == "Fish")
+            else if(ProjectileName == "Melee")
             {
-                if(ProjectileName == "Fish")
-                {
-                    SoundObj = AssetManager.GetAssetFromBundle<GameObject>("3DFishHit");
-                }
-                
                 if (AssetManager.s_PistolBulletPrefab)
                 {
                     Bullet = UnityEngine.Object.Instantiate<GameObject>(AssetManager.s_PistolBulletPrefab, Position, Rotation);

@@ -112,7 +112,7 @@ namespace FrostBoundClient
 
                 Container.DestroyAllGear();
 
-                MenuHook.DoPleaseWait("Please wait...", "Sending container data...");
+                MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Sending container data..."));
 
                 ClientSend.SendContainerData(GUID, DataStr.CompressString(JSON));
 

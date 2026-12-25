@@ -40,6 +40,7 @@
 		<!--If the mod references any other mods (such as ModSettings), that NuGet package will also need to be listed here.-->
 	</ItemGroup>
 	<ItemGroup>
+	  <EmbeddedResource Include="Localization/*.json" LogicalName="FrostBound.Localization.%(Filename).json" />
 	  <ProjectReference Include="..\FrostBoundServer\FrostBoundServer.csproj" />
 	</ItemGroup>
 	<ItemGroup>

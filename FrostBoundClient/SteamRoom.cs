@@ -28,6 +28,9 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
     public int Players => players;
     uint listener;
     long refresh;
+    long nextPingPublish;
+    string publishedLocation = "";
+    static bool pingUnavailable;
     static long nextDispatch;
 
     // Steamworks.NET uses manual dispatch. Pump only networking socket events
@@ -44,8 +47,11 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
     static nint Resolve(string name, System.Reflection.Assembly assembly, DllImportSearchPath? path) =>
         name == "steam_api64" ? GetModuleHandle("steam_api64.dll") : 0;
 
-    internal SteamRoom()
+    readonly ulong invitedLobby;
+
+    internal SteamRoom(ulong invitedLobby = 0)
     {
+        this.invitedLobby = invitedLobby;
         if (!bound)
         {
             nint dll = GetModuleHandle("steam_api64.dll");
@@ -117,8 +123,84 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         if (SetLobbyData(mm, lobby, key, value) == 0) throw new IOException("Steam could not publish the lobby.");
     }
 
+    void PublishPingLocation()
+    {
+        if (pingUnavailable || Environment.TickCount64 < nextPingPublish) return;
+        nextPingPublish = Environment.TickCount64 + 5000;
+        try
+        {
+            Ping.Location location;
+            if (Ping.GetLocal(network, &location) < 0) return;
+            byte* text = stackalloc byte[Ping.MaxLength];
+            Ping.Format(network, &location, text, Ping.MaxLength);
+            string value = Marshal.PtrToStringUTF8((nint)text) ?? "";
+            if (value.Length == 0) return;
+            if (value != publishedLocation && SetLobbyData(mm, lobby, "fb_ping", value) == 0) return;
+            publishedLocation = value;
+            nextPingPublish = Environment.TickCount64 + 60000;
+        }
+        catch (EntryPointNotFoundException) { pingUnavailable = true; }
+    }
+
+    internal static void EstimatePings(ReadOnlySpan<Lobby> servers)
+    {
+        if (pingUnavailable || servers.Length == 0) return;
+        var api = SteamNetworkingUtils();
+        if (api == 0) return;
+        try
+        {
+            Ping.Location location;
+            if (Ping.GetLocal(api, &location) < 0) return;
+            foreach (var row in servers)
+            {
+                if (row.PingLocation.Length is 0 or >= Ping.MaxLength ||
+                    Ping.Parse(api, row.PingLocation, &location) == 0) continue;
+                row.EstimatedPingMs = Ping.Estimate(api, &location);
+            }
+        }
+        catch (EntryPointNotFoundException) { pingUnavailable = true; }
+    }
+
+    Lobby? ReadLobby(ulong id, string? code)
+    {
+        string room = Data(id, "fb_code");
+        if (id == 0 || Data(id, "fb_protocol") != Protocol || !RoomTransport.Valid(room) ||
+            (code != null && room != code) || !ulong.TryParse(Data(id, "fb_owner"), out var host) ||
+            host == 0 || host == me || !int.TryParse(Data(id, "fb_players"), out int players) ||
+            players < 1 || players > RoomTransport.Capacity) return null;
+        return new Lobby(room, players, Data(id,"fb_locked") != "0",
+            RoomTransport.Title(Data(id,"fb_name")), id, host, Data(id,"fb_ping"));
+    }
+
+    Lobby[] ResolveInvite()
+    {
+        if (RequestLobbyData(mm, invitedLobby) == 0) return Array.Empty<Lobby>();
+        long until = Environment.TickCount64 + 15000;
+        byte* message = stackalloc byte[24];
+        while (!cancelled && Environment.TickCount64 < until)
+        {
+            RunFrame(pipe);
+            for (int i = 0; i < 256 && NextCallback(pipe, message) != 0; ++i)
+            {
+                try
+                {
+                    bool? updated = SteamInvite.LobbyUpdate(invitedLobby, *(int*)(message + 4),
+                        *(nint*)(message + 8), *(int*)(message + 16));
+                    if (updated == null) continue;
+                    if (updated == false || ReadLobby(invitedLobby, null) is not Lobby row)
+                        return Array.Empty<Lobby>();
+                    return new[] { row };
+                }
+                finally { FreeCallback(pipe); }
+            }
+            Thread.Sleep(25);
+        }
+        throw new IOException("Steam lobby search timed out.");
+    }
+
     public Lobby[] List(string? code)
     {
+        if (invitedLobby != 0) return ResolveInvite();
         AddRequestLobbyListDistanceFilter(mm, 3); // worldwide
         AddRequestLobbyListStringFilter(mm, "fb_protocol", Protocol, 0);
         if (code != null) AddRequestLobbyListStringFilter(mm, "fb_code", code, 0);
@@ -129,13 +211,7 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         for (int i = 0; i < Math.Min(count, 32u); ++i)
         {
             var id = GetLobbyByIndex(mm, i);
-            string room = Data(id, "fb_code");
-            if (id == 0 || Data(id, "fb_protocol") != Protocol || !RoomTransport.Valid(room) ||
-                (code != null && room != code) || !ulong.TryParse(Data(id, "fb_owner"), out var host) ||
-                host == 0 || host == me || !int.TryParse(Data(id, "fb_players"), out int players) ||
-                players < 1 || players > RoomTransport.Capacity) continue;
-            rows.Add(new Lobby(room, players, Data(id,"fb_locked") != "0",
-                RoomTransport.Title(Data(id,"fb_name")), id, host));
+            if (ReadLobby(id, code) is Lobby row) rows.Add(row);
         }
         return rows.ToArray();
     }
@@ -164,6 +240,7 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         Publish("fb_locked", locked ? "1" : "0");
         Publish("fb_name", name.Length == 0 ? code : name);
         Publish("fb_players", "1");
+        PublishPingLocation();
         Publish("fb_protocol", Protocol);
     }
 
@@ -208,6 +285,7 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         ReleaseCurrentThreadMemory();
         if (BLoggedOn(user) == 0 || GetLobbyOwner(mm, lobby) != owner)
             throw new IOException("Steam lobby disconnected. Reopen the room.");
+        if (listener != 0) PublishPingLocation();
         if (listener == 0 && int.TryParse(Data(lobby, "fb_players"), out int count) &&
             count >= 2 && count <= RoomTransport.Capacity)
             players = count;

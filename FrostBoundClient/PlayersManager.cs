@@ -28,7 +28,6 @@ namespace FrostBound
         public static bool s_ForceUpdateClothing = false;
         public static bool s_Spectator = false;
         public static int s_SpectateID = -1;
-        public static bool s_InSquad = false;
         public static Comps.NetworkPlayer s_ReviveTarget = null;
 
         public class LocalPlayerData
@@ -40,11 +39,6 @@ namespace FrostBound
             internal HeldGear LastHeld = HeldGear.Empty;
             public string m_HeadGear = "";
             public string m_BodyGear = "";
-            public int m_Tier = -1; // -1 so, when we loads for first time, we not treat it like updated tier yet, but wait for respawn.
-
-            public float m_Health = 100;
-            public bool m_HasDebuffs = false;
-            public bool m_KnockedDown = false;
 
             public bool m_LastSentCrouch = false;
             public bool m_LastSentInVehicle = false;
@@ -145,8 +139,6 @@ namespace FrostBound
             s_ForceUpdateClothing = false;
             s_Spectator = false;
             s_SpectateID = -1;
-            s_InSquad = false;
-            SquadHUD.s_SquadMembers.Clear();
             SleepHook.SetEveryoneIsSleeping(false);
 
             // Trying to re-use such complex objects as much as possible.
@@ -392,23 +384,6 @@ namespace FrostBound
                                 ClientSend.SendAction((int)Action);
                             }
 
-                            float CurrentHealth = GameManager.GetConditionComponent().m_CurrentHP;
-                            float Change = CurrentHealth-m_LocalPlayerData.m_Health;
-                            bool HasDebuffs = GameManager.GetConditionComponent().HasAffliction();
-                            bool KnockedDown = GameManager.GetBrokenBody().HasAffliction;
-
-                            if (Change > 1 || Change < 1 || HasDebuffs != m_LocalPlayerData.m_HasDebuffs || KnockedDown != m_LocalPlayerData.m_KnockedDown)
-                            {
-                                m_LocalPlayerData.m_Health = CurrentHealth;
-                                m_LocalPlayerData.m_HasDebuffs = HasDebuffs;
-                                m_LocalPlayerData.m_KnockedDown = KnockedDown;
-
-                                if (s_InSquad)
-                                {
-                                    ClientSend.SendSquadHealth(CurrentHealth, HasDebuffs, KnockedDown);
-                                }
-                            }
-
                             if(m_LocalPlayerData.m_BloodLosses != GameManager.GetBloodLossComponent().m_CausesLocIDs.Count)
                             {
                                 m_LocalPlayerData.m_BloodLosses = GameManager.GetBloodLossComponent().m_CausesLocIDs.Count;
@@ -549,13 +524,7 @@ namespace FrostBound
 
             WeaponsManager.WeaponDescripter DmgInfo = WeaponsManager.GetDescriptor(Weapon);
 
-            string DamageCase = "Player";
-            string Extra = " shoot you";
-            if (DmgInfo.m_IsMelee)
-            {
-                Extra = " hit you";
-            }
-            DamageCase = DamageCase + Extra;
+            string DamageCase = DmgInfo.m_IsMelee ? "GAMEPLAY_FBPlayerHit" : "GAMEPLAY_FBPlayerShot";
 
             bool HasArmor = GameManager.GetDamageProtection().HasBallisticVest();
             bool HasHelemet = GetClothForSlot(ClothingRegion.Head, ClothingLayer.Mid) == "GEAR_CookingPot";
@@ -968,12 +937,12 @@ namespace FrostBound
             if (ReviverID == -1)
             {
                 ClientSend.SendRevived(ModMain.Client.GetMyId());
-                HUDMessage.AddMessage("You revived yourself!", true, true);
+                HUDMessage.AddMessage(ModText.Get("You revived yourself!"), true, true);
             }
             else
             {
                 ClientSend.SendRevived(ReviverID);
-                HUDMessage.AddMessage($"{CanvasUI.GetPlayerName(ReviverID)} revived you!", true, true);
+                HUDMessage.AddMessage(ModText.Format("{0} revived you!", CanvasUI.GetPlayerName(ReviverID)), true, true);
             }
         }
 
@@ -983,7 +952,7 @@ namespace FrostBound
             PlayersManager.m_LastDamageZone = Comps.PlayerDamageColider.DamageZone.Chest;
             GameManager.GetConditionComponent().m_CurrentHP = 30;
             //GameManager.GetBloodLossComponent().Cure();
-            GameManager.GetBloodLossComponent().BloodLossStartOverrideArea(AfflictionBodyArea.Chest, "Knocked down", true, AfflictionOptions.PlayFX);
+            GameManager.GetBloodLossComponent().BloodLossStartOverrideArea(AfflictionBodyArea.Chest, "GAMEPLAY_FBKnockedDown", true, AfflictionOptions.PlayFX);
             GameManager.GetBrokenBody().ApplyBrokenBody(AfflictionOptions.None);
             GameManager.GetDiminishedState().Apply(2, AfflictionOptions.None);
             GameManager.GetPlayerMovementComponent().SetForceCrouch(true);
@@ -1033,7 +1002,7 @@ namespace FrostBound
                             {
                                 Container.BeginContainerOpen();
                             }
-                            MenuHook.DoPleaseWait("Please wait...", "Downloading container data...");
+                            MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Downloading container data..."));
                             ClientSend.RequestContainerContent(Container.GetComponent<ObjectGuid>().GetPDID());
                             return;
                         }
@@ -1071,7 +1040,7 @@ namespace FrostBound
                 }
                 else
                 {
-                    HUDMessage.AddMessage("Failed, interaction blocked by other player!", true, true);
+                    HUDMessage.AddMessage(ModText.Get("Interaction blocked by other player!"), true, true);
 
                     if (s_LastTryInteractionComponent)
                     {
@@ -1085,7 +1054,7 @@ namespace FrostBound
             }
             else
             {
-                HUDMessage.AddMessage("Failed, interaction object no longer exist!", true, true);
+                HUDMessage.AddMessage(ModText.Get("Failed, interaction object no longer exist!"), true, true);
                 ClientSend.SendFinishInteract();
                 return;
             }
@@ -1115,7 +1084,7 @@ namespace FrostBound
                         if (!Player.m_CameraAttention.enabled && Player.gameObject.activeSelf && Player.m_Action != Comps.NetworkPlayer.Actions.Death)
                         {
                             DeactivateAllSpectatingTargets();
-                            HUDMessage.AddMessage($"YOU SPECTATING {Player.m_PlayerName}");
+                            HUDMessage.AddMessage(ModText.Format("YOU SPECTATING {0}", Player.m_PlayerName));
                             GameAudioManager.PlayGuiConfirm();
                             Player.m_CameraAttention.enabled = true;
                             s_SpectateID = Player.m_PlayerID;
@@ -1134,7 +1103,7 @@ namespace FrostBound
                         if (!Player.m_CameraAttention.enabled && Player.gameObject.activeSelf && Player.m_Action != Comps.NetworkPlayer.Actions.Death)
                         {
                             DeactivateAllSpectatingTargets();
-                            HUDMessage.AddMessage($"YOU SPECTATING {Player.m_PlayerName}");
+                            HUDMessage.AddMessage(ModText.Format("YOU SPECTATING {0}", Player.m_PlayerName));
                             GameAudioManager.PlayGuiConfirm();
                             Player.m_CameraAttention.enabled = true;
                             s_SpectateID = Player.m_PlayerID;
@@ -1172,7 +1141,7 @@ namespace FrostBound
                 bool Result2 = SetFirstValidSpectatingTarget();
                 if (!Result2)
                 {
-                    HUDMessage.AddMessage($"NO PLAYERS TO SPECTATE", true, true);
+                    HUDMessage.AddMessage(ModText.Get("NO PLAYERS TO SPECTATE"), true, true);
                     GameAudioManager.PlayGUIError();
                     s_SpectateID = -1;
                 }
@@ -1189,7 +1158,7 @@ namespace FrostBound
                 bool Result2 = SetFirstValidSpectatingTarget(s_Players.Count-1, true);
                 if (!Result2)
                 {
-                    HUDMessage.AddMessage($"NO PLAYERS TO SPECTATE", true, true);
+                    HUDMessage.AddMessage(ModText.Get("NO PLAYERS TO SPECTATE"), true, true);
                     GameAudioManager.PlayGUIError();
                     s_SpectateID = -1;
                 }
@@ -1226,7 +1195,7 @@ namespace FrostBound
                     {
                         __instance.m_LabelEffect.text = Localization.Get("GAMEPLAY_ArrowHardened");
                     }
-                    __instance.m_LabelCause.text = "Player shot you";
+                    __instance.m_LabelCause.text = ModText.Get("Player shot you");
                 }
 
             }
@@ -1263,7 +1232,7 @@ namespace FrostBound
                     {
                         __instance.m_Label.text = Localization.Get("GAMEPLAY_ArrowHardened");
                     }
-                    __instance.m_LabelCause.text = "Player shot you";
+                    __instance.m_LabelCause.text = ModText.Get("Player shot you");
                 }
             }
         }
@@ -1444,19 +1413,11 @@ namespace FrostBound
             return true;
         }
 
-        public static bool GiveoutStartingGear(int Tier = 0)
+        public static bool GiveoutStartingGear()
         {
 
-            List<DataStr.StartingGearData> StartingGear = new List<DataStr.StartingGearData>();
-            List<List<DataStr.StartingGearData>> StartingGearByTier = new List<List<DataStr.StartingGearData>>();
-
-            if (ModMain.Client != null)
-            {
-                StartingGear = ModMain.Client.m_Rules.m_StartingItems;
-                StartingGearByTier = ModMain.Client.m_Rules.m_StartingItemsByTier;
-            }
-
-            if ((StartingGear == null || StartingGear.Count == 0) && (StartingGearByTier == null || StartingGearByTier.Count == 0))
+            var StartingGear = ModMain.Client?.m_Rules?.m_StartingItems;
+            if (StartingGear == null || StartingGear.Count == 0)
             {
                 s_ForceUpdateClothing = true;
                 return true;
@@ -1467,20 +1428,8 @@ namespace FrostBound
 
             GameManager.GetInventoryComponent().DestroyAllGear();
 
-            // Starting gear that given to everyone.
-            if(StartingGear != null)
-            {
-                GiveoutKit(StartingGear);
-            }
+            GiveoutKit(StartingGear);
 
-            // Addtional gear that given based on tier. For example in GunGame.
-            if(StartingGearByTier != null)
-            {
-                if(Tier >= 0 && Tier < StartingGearByTier.Count)
-                {
-                    GiveoutKit(StartingGearByTier[Tier]);
-                }
-            }
             s_ForceUpdateClothing = true;
             return false; // Return false, vanila starting kit won't be given.
         }
@@ -1662,16 +1611,16 @@ namespace FrostBound
         {
             private static void Postfix(Panel_GenericProgressBar __instance, bool success, bool playerCancel)
             {
-                if (PresentsGear.s_PresentOpenGear && success)
+                if (FlareGunCase.PendingCase && success)
                 {
-                    PresentsGear.OpenPresentFinished();
+                    FlareGunCase.FinishOpening();
                 }
                 if(s_ReviveTarget && success)
                 {
                     RevivedOtherPlayer();
                 }
 
-                PresentsGear.s_PresentOpenGear = null;
+                FlareGunCase.PendingCase = null;
                 s_ReviveTarget = null;
             }
         }

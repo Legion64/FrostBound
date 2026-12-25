@@ -42,6 +42,23 @@ internal static unsafe class SteamNative
     internal static extern void InitRelayNetworkAccess(nint p);
     [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingUtils_GetRelayNetworkStatus", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int GetRelayNetworkStatus(nint p, nint status);
+
+    // Keep optional ping exports outside the required SteamNative export check.
+    internal static class Ping
+    {
+        [StructLayout(LayoutKind.Sequential, Size = 512)]
+        internal struct Location { }
+        internal const int MaxLength = 1024;
+
+        [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingUtils_GetLocalPingLocation", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern float GetLocal(nint p, Location* result);
+        [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingUtils_ConvertPingLocationToString", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void Format(nint p, Location* location, byte* text, int size);
+        [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingUtils_ParsePingLocationString", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern byte Parse(nint p, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, Location* result);
+        [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingUtils_EstimatePingTimeFromLocalHost", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int Estimate(nint p, Location* remote);
+    }
     [DllImport("steam_api64", EntryPoint = "SteamAPI_SteamNetworkingIdentity_SetSteamID64", CallingConvention = CallingConvention.Cdecl)]
     internal static extern void SteamNetworkingIdentity_SetSteamID64(byte* id, ulong value);
     [DllImport("steam_api64", EntryPoint = "SteamAPI_SteamNetworkingIdentity_GetSteamID64", CallingConvention = CallingConvention.Cdecl)]
@@ -92,6 +109,8 @@ internal static unsafe class SteamNative
     internal static extern ulong CreateLobby(nint p, int type, int limit);
     [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamMatchmaking_JoinLobby", CallingConvention = CallingConvention.Cdecl)]
     internal static extern ulong JoinLobby(nint p, ulong id);
+    [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamMatchmaking_RequestLobbyData", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte RequestLobbyData(nint p, ulong id);
     [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamMatchmaking_LeaveLobby", CallingConvention = CallingConvention.Cdecl)]
     internal static extern void LeaveLobby(nint p, ulong id);
     [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamMatchmaking_GetLobbyOwner", CallingConvention = CallingConvention.Cdecl)]

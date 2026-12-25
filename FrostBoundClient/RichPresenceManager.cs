@@ -7,6 +7,7 @@ namespace FrostBoundClient;
 internal static class RichPresenceManager
 {
     static Presence? published;
+    static string? publishedConnect;
     static long next;
     static bool warned;
 
@@ -52,11 +53,13 @@ internal static class RichPresenceManager
                 catch (Exception) { /* The scene can unload between frames. Retry next tick. */ }
             }
             var current = Presence.Describe(room?.Group ?? "", room?.Players ?? 0, gameplay, region);
-            if (published == current) return;
+            string connect = room == null ? "" : SteamInvite.Connect(room.LobbyId, room.Players);
+            if (published == current && publishedConnect == connect) return;
 
             // #Status is the game's existing localization token. Steam removes
             // group metadata when given empty strings on leaving a room.
-            bool ok = SteamFriends.SetRichPresence("status_value", current.Text);
+            bool ok = SteamFriends.SetRichPresence("connect", connect);
+            ok &= SteamFriends.SetRichPresence("status_value", current.Text);
             ok &= SteamFriends.SetRichPresence("status", current.Text);
             ok &= SteamFriends.SetRichPresence("steam_player_group", current.Group);
             ok &= SteamFriends.SetRichPresence("steam_player_group_size", current.Size);
@@ -64,11 +67,14 @@ internal static class RichPresenceManager
             if (ok)
             {
                 published = current;
+                publishedConnect = connect;
                 warned = false;
                 return;
             }
         }
         catch (Exception) { /* Steam can be unavailable while the game is starting. */ }
+        // A partial update may have changed connect even when other keys failed.
+        published = null;
         next = now + 10000;
         if (!warned) Logger.Log(ConsoleColor.Yellow, "Could not update Steam Rich Presence. Retrying.");
         warned = true;

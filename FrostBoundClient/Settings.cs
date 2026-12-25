@@ -195,6 +195,12 @@ namespace FrostBoundClient
         {
             private static void Postfix(string key, ref string __result)
             {
+                if (string.IsNullOrEmpty(key)) return;
+                if (ModText.IsGameKey(key))
+                {
+                    __result = ModText.Get(key);
+                    return;
+                }
                 if (!key.StartsWith("MODINTERNAL_"))
                 {
                     return;

@@ -17,7 +17,7 @@ namespace FrostBound
             Logger.Log(ConsoleColor.Cyan, $"Server welcomes me with my ID: {ID}");
             ClientSend.Welcome();
             MenuHook.RemovePleaseWait();
-            MenuHook.DoPleaseWait("Please wait...", "Getting data about server...");
+            MenuHook.DoPleaseWait(ModText.Get("Please wait..."), ModText.Get("Getting data about server..."));
             //MenuHook.DoOKMessage("Connected!", Message);
         }
 
@@ -91,13 +91,6 @@ namespace FrostBound
 
             ApplyConfig(CFG);
             ApplyRules(Rules);
-        }
-
-        public static void ServerChangesMap(NetDataReader Reader)
-        {
-            DataStr.ServerConfig CFG = ModMain.Client.m_Config;
-            PlayersManager.DeactivateAllSpectatingTargets();
-            ModMain.ChangeMap();
         }
 
         public static void ClientPosition(NetDataReader Reader)
@@ -235,11 +228,6 @@ namespace FrostBound
             }
             CanvasUI.AddKillFeedMessage(Message);
         }
-        public static void ServerSquadEliminated(NetDataReader Reader)
-        {
-            string SquadName = Reader.GetString();
-            CanvasUI.AddTextMessage($"Squad {SquadName} Eliminated!");
-        }
         public static void ClientName(NetDataReader Reader)
         {
             string ClientName = Reader.GetString();
@@ -345,186 +333,6 @@ namespace FrostBound
             PlayersManager.GetPlayer(FromID).SetClothing(Data);
         }
 
-        public static void ClientZoneUpdated(NetDataReader Reader)
-        {
-            bool Active = Reader.GetBool();
-
-            if (Active)
-            {
-                DataStr.DangerCircleShrinkStateData Stage = Reader.GetZoneStage();
-
-                Vector3 NextCetner = Reader.GetVector3Unity();
-                float NextRadius = Reader.GetFloat();
-                Vector2 MapRefScale = Reader.GetVector2Unity();
-
-                DangerCircleManager.HandleDangerCircleSync(Stage, NextCetner, NextRadius, MapRefScale);
-            }
-            else
-            {
-                DangerCircleManager.RemoveDangerCircle();
-            }
-        }
-
-        public static void ClientGameModeTimer(NetDataReader Reader)
-        {
-            int Seconds = Reader.GetInt();
-
-            GameModeHUD.UpdateGameModeTimer(Seconds);
-        }
-
-        public static void ClientHUDSideBar(NetDataReader Reader)
-        {
-            int SideBarIndex = Reader.GetInt();
-            string Icon = Reader.GetString();
-            string Prefix = Reader.GetString();
-            string Afix = Reader.GetString();
-
-            GameModeHUD.SetSideIcon(SideBarIndex, Icon);
-            GameModeHUD.SetSideLablePrefix(SideBarIndex, Prefix);
-            GameModeHUD.SetSideLable(SideBarIndex, $" {Afix}");
-
-            Logger.Log($"ClientHUDSideBar() SideBarIndex {SideBarIndex} Icon {Icon} Prefix {Prefix} Afix {Afix}");
-        }
-
-        public static void ClientHUDSideBarUpdate(NetDataReader Reader)
-        {
-            int SideBarIndex = Reader.GetInt();
-            string Afix = Reader.GetString();
-            GameModeHUD.SetSideLable(SideBarIndex, $" {Afix}");
-
-            Logger.Log($"ClientHUDSideBarUpdate() SideBarIndex {SideBarIndex} Afix {Afix}");
-        }
-
-        public static void ClientFreeze(NetDataReader Reader)
-        {
-            GameManager.GetPlayerManagerComponent().SetControlMode(PlayerControlMode.Locked);
-            PlayerManager playerManagerComponent = GameManager.GetPlayerManagerComponent();
-            if (playerManagerComponent.m_ItemInHands)
-            {
-                if (playerManagerComponent.m_ItemInHands.m_CantDropItem)
-                {
-                    GameManager.GetPlayerAnimationComponent().DropCurrentItemInHand();
-                    if (playerManagerComponent.m_ItemInHands)
-                    {
-                        playerManagerComponent.m_ItemInHands.StickToGroundAtPlayerFeet(GameManager.GetPlayerTransform().position);
-                    }
-                }
-                else
-                {
-                    GameManager.GetPlayerManagerComponent().UnequipImmediate(false);
-                }
-            }
-            if (playerManagerComponent.m_ItemInHands && (playerManagerComponent.m_ItemInHands.IsLitLamp() || playerManagerComponent.m_ItemInHands.IsLitFlashlight()))
-            {
-                playerManagerComponent.m_ItemInHands.Drop(1, false, true);
-            }
-            AnimatedInteraction.InterruptAnyInProgressAnimations();
-            playerManagerComponent.ResetPickup();
-            GameManager.GetVpFPSPlayer().CancelZoom();
-            InterfaceManager.TrySetPanelEnabled<Panel_Inventory>(false);
-            InterfaceManager.TrySetPanelEnabled<Panel_Container>(false);
-            InterfaceManager.TrySetPanelEnabled<Panel_Inventory_Examine>(false);
-            InterfaceManager.TrySetPanelEnabled<Panel_LifeAfterDeath>(false);
-            InterfaceManager.TrySetPanelEnabled<Panel_Container>(false);
-            InterfaceManager.TrySetPanelEnabled<Panel_Map>(false);
-            PlayersManager.FullyCure();
-            PlayersManager.ExitVehicleForced();
-        }
-
-        public static void ServerLeaders(NetDataReader Reader)
-        {
-            PlayersManager.DeactivateAllSpectatingTargets();
-
-            int Count = Reader.GetInt();
-            List<DataStr.LeaderData> LeadersList = new List<DataStr.LeaderData>();
-            for (int i = 0; i < Count; i++)
-            {
-                LeadersList.Add(Reader.GetLeaderData());
-            }
-
-            Vector3 Position = Reader.GetVector3Unity();
-            Quaternion Rotation = Reader.GetQuaternionUnity();
-
-            string SquadName = Reader.GetString();
-            int RandomSeed = Reader.GetInt();
-
-            string PrefabName = ModMain.Client.m_Config.m_GameMode != "Shrink" ? "Victory" : "Victory_Squad";
-
-            if(LeadersList.Count == 1)
-            {
-                PrefabName = "Victory_Star";
-            }
-
-            GameObject Reference = AssetManager.GetAssetFromBundle<GameObject>(PrefabName);
-            if (Reference)
-            {
-                GameObject Obj = UnityEngine.Object.Instantiate(Reference, Position, Rotation);
-                if (Obj)
-                {
-                    if(PrefabName == "Victory_Star")
-                    {
-                        GameObject VictoryDoll = Obj.transform.GetChild(0).gameObject;
-                        if (VictoryDoll)
-                        {
-                            VictoryDoll.gameObject.SetActive(true);
-
-                            UnityEngine.Random.InitState(RandomSeed);
-
-                            int AnimStyle = UnityEngine.Random.Range(4, 6);
-
-
-                            VictoryDoll.GetComponent<Animator>().SetInteger("VictoryPlace", AnimStyle);
-                            Comps.NetworkPlayer PlayerComp = PlayersManager.ApplyPlayer(VictoryDoll, -1);
-
-                            if (PlayerComp)
-                            {
-                                PlayerComp.SetClothing(LeadersList[0].m_ClothingData);
-                            }
-                        }
-                        Obj.transform.GetChild(1).gameObject.SetActive(true);
-                        Obj.transform.GetChild(1).GetComponent<TextMeshPro>().SetText(CanvasUI.GetPlayerName(LeadersList[0].m_ID));
-                    }
-                    else
-                    {
-                        for (int i = 0; i < Count; i++)
-                        {
-                            DataStr.LeaderData Data = LeadersList[i];
-                            GameObject VictoryDoll = Obj.transform.GetChild(i).gameObject;
-                            if (VictoryDoll)
-                            {
-                                VictoryDoll.gameObject.SetActive(true);
-                                VictoryDoll.GetComponent<Animator>().SetInteger("VictoryPlace", i + 1);
-                                Comps.NetworkPlayer PlayerComp = PlayersManager.ApplyPlayer(VictoryDoll, -1);
-                                if (PlayerComp)
-                                {
-                                    PlayerComp.SetClothing(Data.m_ClothingData);
-                                }
-                            }
-                            Obj.transform.GetChild(i + 3).gameObject.SetActive(true);
-                            Obj.transform.GetChild(i + 3).GetComponent<TextMeshPro>().SetText(CanvasUI.GetPlayerName(Data.m_ID));
-                        }
-                        if (PrefabName == "Victory_Squad")
-                        {
-                            if (!string.IsNullOrEmpty(SquadName))
-                            {
-                                Obj.transform.GetChild(6).gameObject.SetActive(true);
-                                Obj.transform.GetChild(6).GetComponent<TextMeshPro>().SetText(SquadName);
-                            }
-                            else
-                            {
-                                Obj.transform.GetChild(6).gameObject.SetActive(false);
-                            }
-                        }
-                    }
-
-                    Transform Cam = Obj.transform.FindChild("Camera");
-                    Cam.GetComponent<Camera>().enabled = false;
-                    Cam.GetComponent<Animator>().enabled = true;
-                    Cam.gameObject.AddComponent<Comps.CameraAttention>();
-                }
-            }
-        }
-
         public static void ClientTryInteract(NetDataReader Reader)
         {
             bool Result = Reader.GetBool();
@@ -587,12 +395,6 @@ namespace FrostBound
             ContainersSync.HandleStateUpdated(GUID, State);
         }
 
-        public static void ClientHUDTimerPrefix(NetDataReader Reader)
-        {
-            string Prefix = Reader.GetString();
-            GameModeHUD.SetTimerPrefix(Prefix);
-        }
-
         public static void ClientRespawnAsSpectator(NetDataReader Reader)
         {
             PlayersManager.RespawnAsSpecator();
@@ -625,117 +427,6 @@ namespace FrostBound
             PropsManager.HandlePropRemove(PropGUID);
         }
 
-        public static void ClientJoinGame(NetDataReader Reader)
-        {
-            string GameGUID = Reader.GetString();
-            int PlayerID = Reader.GetInt();
-            int PokerID = Reader.GetInt();
-
-            PropsManager.HandleCardGameJoin(GameGUID, PlayerID, PokerID);
-        }
-
-        public static void ClientCardGameTurn(NetDataReader Reader)
-        {
-            string GameGUID = Reader.GetString();
-            int Turn = Reader.GetInt();
-
-            FrostBound.Logger.Log($"ClientCardGameTurn GameGUID {GameGUID} Turn {Turn}");
-
-            PropsManager.HandleCardGameTurn(GameGUID, Turn);
-        }
-
-        public static void ClientCardGamePokerUpdate(NetDataReader Reader)
-        {
-            string GameGUID = Reader.GetString();
-            int UpdateType = Reader.GetInt();
-
-            if(UpdateType == 0)
-            {
-                int GamePlayerID = Reader.GetInt();
-                int Chips = Reader.GetInt();
-
-                PropsManager.HandleCardGameChips(GameGUID, GamePlayerID, Chips);
-            }else if(UpdateType == 1)
-            {
-                int GamePlayerID = Reader.GetInt();
-                int Bets = Reader.GetInt();
-
-                PropsManager.HandleCardGameBet(GameGUID, GamePlayerID, Bets);
-            }
-            else if (UpdateType == 2)
-            {
-                int GamePlayerID = Reader.GetInt();
-                int CardID = Reader.GetInt();
-                int CardType = Reader.GetInt();
-                int CardSuit = Reader.GetInt();
-
-                PropsManager.HandleCardGameCard(GameGUID, GamePlayerID, CardID, CardType, CardSuit);
-            }
-            else if (UpdateType == 3)
-            {
-                int Dealer = Reader.GetInt();
-
-                PropsManager.HandleCardGameDealer(GameGUID, Dealer);
-            }
-        }
-
-
-        public static void ClientFishTalk(NetDataReader Reader)
-        {
-            int PlayerID = Reader.GetInt();
-            Comps.NetworkPlayer Player = PlayersManager.GetPlayer(PlayerID);
-            if (Player)
-            {
-                Player.DoFishTalk();
-            }
-        }
-
-        public static void ClientGetTier(NetDataReader Reader)
-        {
-            int MyNewTier = Reader.GetInt();
-
-            int OldTier = PlayersManager.m_LocalPlayerData.m_Tier;
-
-            PlayersManager.m_LocalPlayerData.m_Tier = MyNewTier;
-
-            if (OldTier != -1 && MyNewTier != OldTier && !PlayersManager.s_Spectator && !GameManager.GetConditionComponent().IsConsideredDead())
-            {
-                PlayersManager.GiveoutStartingGear(MyNewTier);
-                PlayersManager.DoWeaponSwitch(true);
-            }
-        }
-
-        public static void ClientAssignSquad(NetDataReader Reader)
-        {
-            bool HasSquad = Reader.GetBool();
-
-            if (HasSquad)
-            {
-                HUDMessage.AddMessage("You joined squad!", true, true);
-                GameAudioManager.PlayGUIButtonClick();
-            }
-            else
-            {
-                SquadHUD.s_SquadMembers.Clear();
-            }
-            PlayersManager.s_InSquad = HasSquad;
-        }
-
-        public static void ClientSquadHealth(NetDataReader Reader)
-        {
-            int PlayerID = Reader.GetInt();
-            float Health = Reader.GetFloat();
-            bool Debuffs = Reader.GetBool();
-            bool KnockedDown = Reader.GetBool();
-
-            SquadHUD.UpdateMember(PlayerID, Health, Debuffs, KnockedDown);
-        }
-
-        public static void ServerRequestSquadHealth(NetDataReader Reader)
-        {
-            ClientSend.SendSquadHealth(m_LocalPlayerData.m_Health, m_LocalPlayerData.m_HasDebuffs, m_LocalPlayerData.m_KnockedDown);
-        }
-
         public static void ClientTilt(NetDataReader Reader)
         {
             int PlayerID = Reader.GetInt();
@@ -746,105 +437,6 @@ namespace FrostBound
             {
                 Player.SetTilt(Tilt);
             }
-        }
-
-        public static void ServerGearSpawnerMarker(NetDataReader Reader)
-        {
-            GearsSync.s_SpawnersMarkers.Clear();
-
-            for (int i = GearsSync.s_SpawnersMarkersObjects.Count-1; i >= 0; i--)
-            {
-                GameObject Obj = GearsSync.s_SpawnersMarkersObjects[i];
-                if (Obj)
-                {
-                    UnityEngine.Object.Destroy(Obj);
-                }
-            }
-            GearsSync.s_SpawnersMarkersObjects.Clear();
-
-            int Count = Reader.GetInt();
-
-            for (int i = 0; i < Count; i++)
-            {
-                GearsSync.s_SpawnersMarkers.Add(Reader.GetVector3Unity());
-            }
-        }
-
-        public static void ServerSquadMemberLeft(NetDataReader Reader)
-        {
-            int PlayerID = Reader.GetInt();
-
-            SquadHUD.RemoveMember(PlayerID);
-        }
-
-        public static void ServerSquadResponce(NetDataReader Reader)
-        {
-            Packet.SquadResponce Reason = (Packet.SquadResponce)Reader.GetInt();
-
-            switch (Reason)
-            {
-                case Packet.SquadResponce.CantCreateSquad:
-                    HUDMessage.AddMessage("Wasn't able to create squad!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.SquadCreated:
-                    HUDMessage.AddMessage("Squad created!", true, true);
-                    GameAudioManager.PlayGUIButtonClick();
-                    break;
-                case Packet.SquadResponce.YouNotInSquad:
-                    HUDMessage.AddMessage("You not in squad!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.YouLeftSquad:
-                    HUDMessage.AddMessage("You left squad!", true, true);
-                    GameAudioManager.PlayGUIButtonClick();
-                    break;
-                case Packet.SquadResponce.YouAlreadyInSquad:
-                    HUDMessage.AddMessage("You already in squad!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.YouAreNotInvited:
-                    HUDMessage.AddMessage("You are not invited!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.InviteSent:
-                    HUDMessage.AddMessage("Invite sent", true, true);
-                    GameAudioManager.PlayGUIButtonClick();
-                    break;
-                case Packet.SquadResponce.SquadNotExist:
-                    HUDMessage.AddMessage("Squad not exist!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.SquadIsFull:
-                    HUDMessage.AddMessage("Squad is full!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.TheyAlreadyInSquad:
-                    HUDMessage.AddMessage("Player already in squad!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.YouCantInviteThemATM:
-                    HUDMessage.AddMessage("You can't invite this player right now!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                case Packet.SquadResponce.YouInvitedTooMuch:
-                    HUDMessage.AddMessage("You sent too much invites, please wait!", true, true);
-                    GameAudioManager.PlayGUIError();
-                    break;
-                default:
-                    break;
-            }
-        }
-        public static void ServerSquadCreated(NetDataReader Reader)
-        {
-            string SquadName = Reader.GetString();
-            CanvasUI.AddTextMessage($"Squad {SquadName} Created!");
-        }
-
-        public static void ClientInviteToSquad(NetDataReader Reader)
-        {
-            string SquadName = Reader.GetString();
-            MenuHook.DoInviteSquadMessage(SquadName);
         }
 
         public static void ClientBloodLosses(NetDataReader Reader)
@@ -875,7 +467,7 @@ namespace FrostBound
             int From = Reader.GetInt();
             string Message = Reader.GetString();
 
-            CanvasUI.HandleChatMessage(Message, From);
+            CanvasUI.HandleChatMessage(From == -1 ? ModText.Get(Message) : Message, From);
         }
 
         public static void ServerUpdateInGameTime(NetDataReader Reader)
@@ -976,7 +568,7 @@ namespace FrostBound
             else
             {
                 GameAudioManager.PlayGUIError();
-                HUDMessage.AddMessage("No charcoal to collect", true, true);
+                HUDMessage.AddMessage(ModText.Get("No charcoal to collect"), true, true);
             }
         }
         public static void ClientRequestFreeCookingSlot(NetDataReader Reader)
@@ -994,11 +586,11 @@ namespace FrostBound
 
                 if (FireHook.s_AnySlotsMode)
                 {
-                    HUDMessage.AddMessage("There no free cooking slots left!", true, true);
+                    HUDMessage.AddMessage(ModText.Get("There no free cooking slots left!"), true, true);
                 }
                 else
                 {
-                    HUDMessage.AddMessage("This cooking slot is already in use!", true, true);
+                    HUDMessage.AddMessage(ModText.Get("This cooking slot is already in use!"), true, true);
                 }
                 FireHook.FinishCookingAction();
             }
@@ -1073,7 +665,7 @@ namespace FrostBound
             }
             else
             {
-                HUDMessage.AddMessage("Interaction blocked by other player!", true, true);
+                HUDMessage.AddMessage(ModText.Get("Interaction blocked by other player!"), true, true);
                 GameAudioManager.PlayGUIError();
             }
         }

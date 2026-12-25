@@ -37,13 +37,17 @@ internal static class ChatStyle
         field.textComponent.color = Color.white;
         field.caretColor = new Color(.46f,.94f,.92f);
         var placeholder = field.placeholder.GetComponent<TextMeshProUGUI>();
-        placeholder.text = "Write a message or type TP to find a player";
+        placeholder.enableAutoSizing = true;
+        placeholder.fontSizeMin = 11;
+        placeholder.fontSizeMax = 17;
+        placeholder.text = ModText.Get("Write a message or type TP to find a player");
         placeholder.color = new Color(.68f,.8f,.85f);
         hint = GameObject.Instantiate(placeholder.gameObject, field.transform).GetComponent<TextMeshProUGUI>();
         hint.gameObject.SetActive(true);
         hint.enabled = true;
         hint.fontStyle = FontStyles.Normal;
         hint.fontSize = 14;
+        hint.fontSizeMax = 14;
         hint.richText = false;
         hint.color = new Color(.64f,.95f,.96f);
         hint.raycastTarget = false;
@@ -80,15 +84,15 @@ internal static class ChatStyle
         string cmd = raw.Split(' ')[0].ToLowerInvariant();
         if (cmd is not ("tp" or "/tp") && !(host && cmd is "/kick" or "/ban"))
         {
-            hint.text = "Enter   Send      Esc   Cancel      TP   Teleport" + (host ? "     /kick   /ban" : "");
+            hint.text = ModText.Get("Enter   Send      Esc   Cancel      TP   Teleport") + (host ? "     /kick   /ban" : "");
             return;
         }
         var names = PlayerPanel.Suggestions(raw.Substring(cmd.Length).Trim());
-        if (names.Count == 0) { hint.text = cmd + "   •   No matching players"; return; }
+        if (names.Count == 0) { hint.text = cmd + "   •   " + ModText.Get("No matching players"); return; }
         if (Input.GetKeyDown(KeyCode.DownArrow)) selected++;
         if (Input.GetKeyDown(KeyCode.UpArrow)) selected += names.Count - 1;
         selected %= names.Count;
-        hint.text = $"{cmd}   {Plain(names[selected])}     {selected+1}/{names.Count}    ↑ ↓ Select    Tab Complete";
+        hint.text = $"{cmd}   {Plain(names[selected])}     {selected+1}/{names.Count}    " + ModText.Get("↑ ↓ Select    Tab Complete");
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             field.text = cmd + " " + names[selected];

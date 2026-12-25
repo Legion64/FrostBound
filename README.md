@@ -59,6 +59,8 @@ If you’re coming from a version older than 1.0.7, save outdoors before upgradi
 | Choose **Host** and select **Public** or **Password protected**. | Choose **Join** and browse the list or enter a room code. |
 | Create or load a world, then share the room code with friends. | Enter the password if prompted. A room code won’t bypass it. |
 
+Once the lobby is online, open the Steam overlay (Shift+Tab), right-click a friend and choose **Invite to Game**. Accept from the Survival main menu or launch the game from the invite and enter Survival. Protected rooms still require a password. Leave any active session before accepting.
+
 Even protected lobbies show the world name, room code, access mode and player count publicly. Use a unique password. Lobby members can see each other’s Steam identities.
 
 **Connection trouble?** Check that everyone is running the same build. Finding a lobby uses Steam Matchmaking, while remote play and optional voice require Steam Datagram Relay. If Steam can’t verify a relay path, the connection closes. Press **Insert** to inspect room and relay details.

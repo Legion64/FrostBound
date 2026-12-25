@@ -13,9 +13,9 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("FrostBound Launcher")]
-[assembly: AssemblyVersion("0.1.1.1")]
-[assembly: AssemblyFileVersion("0.1.1.1")]
-[assembly: AssemblyInformationalVersion("0.1.1-alpha.1")]
+[assembly: AssemblyVersion("0.1.2.1")]
+[assembly: AssemblyFileVersion("0.1.2.1")]
+[assembly: AssemblyInformationalVersion("0.1.2-alpha.1")]
 
 public sealed class Release
 {

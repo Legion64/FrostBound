@@ -60,6 +60,10 @@
 
 ## Launcher — Unreleased
 
+### Maintenance
+
+- Bundle the updated mod in both the installed and portable launchers.
+
 ## Launcher — [0.1.1-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.1-alpha.1) — 2026-12-24
 
 ### Maintenance

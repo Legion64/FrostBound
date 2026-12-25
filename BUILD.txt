@@ -1,4 +1,4 @@
-FrostBound 0.1.2-alpha.1 • The Long Dark 2.61 Steam Windows x64
+FrostBound 0.2.0-alpha.1 • The Long Dark 2.61 Steam Windows x64
 Original SkyCoop by Filigrani & REDcat, MIT copyright (c) 2021 Filigrani
 https://github.com/Filigrani/SkyCoop/tree/d141b5eb59c276231cf953429e85582a6fbdf5e0
 

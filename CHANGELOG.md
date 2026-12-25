@@ -2,6 +2,10 @@
 
 ## Mod — Unreleased
 
+### Breaking Changes
+
+- Multiplayer packets have changed. Hosts and guests must all update to 0.2.0-alpha.1 before playing together.
+
 ### Features
 
 - Invite friends from the Steam friends list. Accepting an invite opens the correct lobby, including when launching the game. Passwords still apply.
@@ -91,6 +95,8 @@
 ## Launcher — Unreleased
 
 ### Maintenance
+
+- Bundle the updated mod in both the installed and portable launchers.
 
 - Windows CI checks that launcher tests catch deliberate faults in package selection, relay status, updates and removal.
 

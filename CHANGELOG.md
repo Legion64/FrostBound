@@ -2,6 +2,8 @@
 
 ## Mod — Unreleased
 
+## Mod — [0.1.2-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.2-alpha.1) — 2026-12-25
+
 ### Performance
 
 - Load the main asset bundle alongside startup patches and skip rebuilding patched methods when the game exits.
@@ -59,6 +61,8 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+## Launcher — [0.1.2-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.2-alpha.1) — 2026-12-25
 
 ### Maintenance
 

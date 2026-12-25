@@ -2,6 +2,11 @@
 
 ## Mod — Unreleased
 
+### Performance
+
+- Load the main asset bundle alongside startup patches and skip rebuilding patched methods when the game exits.
+- Reuse matching Harmony delegate types during startup to reduce loading time and temporary memory allocations.
+
 ### Fixes
 
 - Prevent cursor flicker while the host uses the Tab player list.
@@ -54,6 +59,10 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+### Maintenance
+
+- Bundle the updated mod in both the installed and portable launchers.
 
 ## Launcher — [0.1.1-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.1.1-alpha.1) — 2026-12-24
 

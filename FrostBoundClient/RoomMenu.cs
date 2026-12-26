@@ -1,6 +1,6 @@
 using UnityEngine;
 using Il2Cpp;
-using System.Runtime.InteropServices;
+using FrostBoundClient;
 using FrostBoundServer;
 
 namespace FrostBound;
@@ -17,7 +17,18 @@ internal static class RoomMenu
 
     static string? requestedCode;
     static ulong requestedLobby;
-    static ulong pendingInvite = SteamInvite.Parse(Environment.GetCommandLineArgs());
+    static SteamRoom? inviteListener;
+    static long nextInvitePoll;
+    static bool checkedLaunch, listenerWarning;
+    static ulong notifiedLobby;
+
+    // Unity can run the game's quit handler before MelonLoader's. Join the
+    // relay worker and release our pipes while Steam's client is still valid.
+    [HarmonyLib.HarmonyPatch(typeof(Il2CppTLD.Platform.SteamPlatformProvider), "Shutdown")]
+    static class BeforeSteamShutdown
+    {
+        static void Prefix() => Close();
+    }
 
     // Observe Steamworks.NET's manual dispatch without consuming the game's events.
     [HarmonyLib.HarmonyPatch(typeof(Il2CppSteamworks.NativeMethods), "SteamAPI_ManualDispatch_GetNextCallback")]
@@ -25,27 +36,77 @@ internal static class RoomMenu
     {
         public static void Postfix(bool __result, IntPtr __1)
         {
-            if (!__result || __1 == IntPtr.Zero) return;
-            int callback = Marshal.ReadInt32(__1, 4);
-            if (callback != 333 && callback != 337) return;
-            ulong id = SteamInvite.Read(callback, Marshal.ReadIntPtr(__1, 8), Marshal.ReadInt32(__1, 16));
-            if (id != 0) Interlocked.Exchange(ref pendingInvite, id);
+            if (__result) SteamInvite.Accepted.Observe(__1);
+        }
+    }
+
+    static void PollSteam(long now)
+    {
+        nextInvitePoll = now + 250;
+        try
+        {
+            // During play the active room already polls its own pipe.
+            if (room == null)
+            {
+                inviteListener ??= new SteamRoom(listenOnly: true);
+                inviteListener.PollInvites();
+            }
+            var inbox = SteamInvite.Accepted;
+            bool changed = inbox.LaunchChanged();
+            if (!checkedLaunch && inbox.Pending == 0)
+                inbox.Accept(SteamInvite.Parse(Environment.GetCommandLineArgs()));
+            if (changed || (!checkedLaunch && inbox.Pending == 0))
+                inbox.Accept(SteamRoom.LaunchInvite());
+            checkedLaunch = true;
+            listenerWarning = false;
+        }
+        catch (Exception ex)
+        {
+            inviteListener?.Dispose();
+            inviteListener = null;
+            nextInvitePoll = now + 10000;
+            if (!listenerWarning) Logger.Log(ConsoleColor.Yellow, $"Steam invite listener unavailable ({ex.GetType().Name}). Retrying.");
+            listenerWarning = true;
         }
     }
 
     static void ProcessInvite()
     {
-        if (Volatile.Read(ref pendingInvite) == 0 || !ModMain.s_MenuEverLoaded) return;
-        if (room != null || ModMain.Client.m_IsReady || ModMain.Server?.m_IsReady == true || ModMain.IsGameplayScene())
+        // ConfigureMenu also runs while the disclaimer, profile or intro is
+        // still loading. Leave those panels and their input entirely alone.
+        var inbox = SteamInvite.Accepted;
+        long now = Environment.TickCount64;
+        if (!ModMain.s_MenuEverLoaded || Minimalizer.s_LoadingFlag || (now < nextInvitePoll && inbox.Pending == 0) ||
+            !Il2CppTLD.Platform.SteamPlatformProvider.IsInitialized || InterfaceManager.IsPanelEnabled<Panel_Boot>()) return;
+        if (now >= nextInvitePoll) PollSteam(now);
+        bool modal = InterfaceManager.IsPanelEnabled<Panel_Confirmation>();
+        if (search == null && !waiting && !modal) requestedLobby = 0;
+        ulong pending = inbox.Pending;
+        if (pending == 0) return;
+        if (room?.LobbyId == pending || (requestedLobby == pending && (search != null || modal || waiting)))
         {
-            Interlocked.Exchange(ref pendingInvite, 0);
+            inbox.Discard(pending);
             return;
         }
-        if (waiting || search != null || InterfaceManager.IsPanelEnabled<Panel_Confirmation>()) return;
-        bool main = InterfaceManager.IsPanelEnabled<Panel_MainMenu>();
-        if (!main && !ServerBrowser.Visible && !(InterfaceManager.IsPanelEnabled<Panel_Sandbox>() &&
-            MenuHook.s_CurrenetMenuOverride is MenuHook.SandboxMenuOverride.Multiplayer or MenuHook.SandboxMenuOverride.Join)) return;
-        ulong id = Interlocked.Exchange(ref pendingInvite, 0);
+        bool multiplayer = ServerBrowser.Visible || (InterfaceManager.IsPanelEnabled<Panel_Sandbox>() &&
+            MenuHook.s_CurrenetMenuOverride is MenuHook.SandboxMenuOverride.Multiplayer or MenuHook.SandboxMenuOverride.Join);
+        bool main = !multiplayer && InterfaceManager.IsPanelEnabled<Panel_MainMenu>() &&
+            InterfaceManager.TryGetPanel<Panel_MainMenu>(out var panel) && panel.HasFadedIn() &&
+            !panel.ProfileIsLoading() && !panel.IsSubMenuEnabled();
+        bool busy = waiting || search != null || modal || room != null || ModMain.Client.m_IsReady ||
+            ModMain.Server?.m_IsReady == true || MenuHook.s_SavingFlag != MenuHook.SavingFlag.None;
+        ulong id = inbox.Take(main || multiplayer, busy);
+        if (id == 0)
+        {
+            if (pending != notifiedLobby && ModMain.IsGameplayScene() && InterfaceManager.IsPanelEnabled<Panel_HUD>())
+            {
+                notifiedLobby = pending;
+                HUDMessage.AddMessage(ModText.Get("Steam invite accepted. Return to the main menu to join."), true, true);
+            }
+            return;
+        }
+        notifiedLobby = 0;
+        Logger.Log("[Steam] Resolving accepted lobby invite.");
         if (ServerBrowser.Visible) ServerBrowser.Close();
         if (main) MenuHook.OnMultiplayerPressed();
         Browse(invite: id);
@@ -64,8 +125,11 @@ internal static class RoomMenu
 
     internal static void Close()
     {
+        inviteListener?.Dispose();
+        inviteListener = null;
         search?.Dispose();
         search = null;
+        requestedLobby = 0;
         room?.Dispose();
         room = null;
         waiting = visible = errorShown = false;
@@ -107,7 +171,6 @@ internal static class RoomMenu
                 password: password, lobbyName: config.m_ServerName, voicePort: config.m_VoicePort, sessionKey: ModMain.Server.SessionKey);
             ModMain.Server.RemoveRoomGuest = room.RemoveGuest;
             begin = Environment.TickCount64;
-            hide = begin + 90000;
             waiting = true;
             MenuHook.DoPleaseWait("FrostBound", ModText.Get("Creating Steam lobby..."));
             return true;
@@ -151,6 +214,7 @@ internal static class RoomMenu
     {
         ServerBrowser.Update();
         MenuHook.RestorePasswordInput();
+        MenuHook.ContinueHosting();
         ProcessInvite();
         long now = Environment.TickCount64;
         if (search != null)
@@ -197,8 +261,6 @@ internal static class RoomMenu
             }
             if (!room.Online || (!host && room.LocalPort == 0)) return;
             waiting = false;
-            visible = true;
-            hide = now + (host ? 90000 : 16000);
             if (host) RejoinHost();
             else
             {
@@ -207,16 +269,16 @@ internal static class RoomMenu
             }
             return;
         }
-        if (!errorShown && room.Error.Length != 0)
-        {
-            visible = errorShown = true;
-            hide = now + 60000;
-        }
         if (now >= hide) visible = false;
         if (Input.GetKeyDown(PanelKey))
         {
             visible = !visible;
             hide = now + 60000;
+        }
+        if (!errorShown && room.Error.Length != 0 && (visible || InterfaceManager.IsPanelEnabled<Panel_HUD>()))
+        {
+            errorShown = true;
+            if (!visible) HUDMessage.AddMessage(ModText.Get(room.Error), true, true);
         }
     }
 

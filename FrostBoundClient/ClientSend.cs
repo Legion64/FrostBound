@@ -69,11 +69,12 @@ namespace FrostBound
             writer.Put(Crouch);
             SendToHost(writer);
         }
-        public static void SendAction(int Action)
+        public static void SendAction(int Action, string stoveGuid)
         {
             NetDataWriter writer = new NetDataWriter();
             writer.Put((int)Packet.Type.ClientAction);
             writer.Put(Action);
+            if (!string.IsNullOrEmpty(stoveGuid)) writer.Put(stoveGuid);
             SendToHost(writer);
         }
         public static void SendFire()
@@ -269,6 +270,16 @@ namespace FrostBound
             writer.Put((int)Packet.Type.ClientLoadedScene);
 
             writer.Put(SceneName);
+            // Instanced cabins need the outdoor return point even when the
+            // traveller has never walked through the entrance themselves.
+            var transition = Il2Cpp.GameManager.m_SceneTransitionData;
+            if (SceneName != "Empty" && transition != null &&
+                !string.IsNullOrEmpty(transition.m_LastOutdoorScene) &&
+                !Il2Cpp.GameManager.IsOutDoorsScene(Il2Cpp.GameManager.m_ActiveScene))
+            {
+                writer.Put(transition.m_LastOutdoorScene);
+                writer.Put(transition.m_PosBeforeInteriorLoad);
+            }
 
             FrostBound.Logger.Log(ConsoleColor.Green, $"ClientSend.SendNewScene {SceneName}");
 

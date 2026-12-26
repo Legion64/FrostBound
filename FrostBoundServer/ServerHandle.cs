@@ -72,7 +72,8 @@ namespace FrostBoundServer
         public static void ClientAction(NetPeer Client, NetDataReader Reader, Server ServerInstance)
         {
             int Action = Reader.GetInt();
-            ServerInstance.m_PlayersData.PlayerChangeAction(Client.Id, Action);
+            string stoveGuid = Reader.AvailableBytes > 0 ? Reader.GetString(64) : "";
+            ServerInstance.m_PlayersData.PlayerChangeAction(Client.Id, Action, stoveGuid: stoveGuid);
         }
 
         public static void ClientFire(NetPeer Client, NetDataReader Reader, Server ServerInstance)
@@ -458,6 +459,14 @@ namespace FrostBoundServer
             if (Data != null)
             {
                 string OldScene = Data.m_Scene;
+                Data.OutdoorReturn = null;
+                if (Reader.AvailableBytes > 0 && Reader.TryGetString(out string outdoor) &&
+                    outdoor.Length is > 0 and <= 128 && Reader.AvailableBytes == 3 * sizeof(float))
+                {
+                    var position = Reader.GetVector3();
+                    if (float.IsFinite(position.LengthSquared()))
+                        Data.OutdoorReturn = (outdoor, position);
+                }
                 if (OldScene != SceneName) ServerInstance.Pickups.Cancel(Client.Id);
                 ServerInstance.m_PlayersData.PlayerChangeScene(Client.Id, SceneName);
 
@@ -511,12 +520,11 @@ namespace FrostBoundServer
                     ServerSend.SendPlayerSceneNotification(Client, PeerData.m_Scene == SceneName, Peer.Id);
                     if (PeerData.m_Scene == SceneName)
                     {
-                        ServerSend.SendPlayerAction(Client, PeerData.m_VisualData.m_LastAction, Peer.Id);
+                        ServerSend.SendPlayerAction(Client, PeerData.m_VisualData.m_LastAction, Peer.Id, PeerData.m_VisualData.m_StoveGuid);
                         ServerSend.SendPlayerCrouch(Client, PeerData.m_VisualData.m_Crouch, Peer.Id);
                         ServerSend.SendClothing(Client, PeerData.m_VisualData.m_ClothingData, Peer.Id);
                         ServerSend.SendPosition(Client, PeerData.m_Position, Peer.Id);
-                        ServerSend.SendRotation(Client, PeerData.m_Rotation, Peer.Id);
-                        ServerSend.SendPlayerChangeGear(Client, PeerData.m_VisualData.m_GearInHands, PeerData.m_VisualData.m_GearVariant, Peer.Id);
+                        ServerSend.SendHeldState(Client, PeerData);
                     }
                 }
             }
@@ -586,28 +594,27 @@ namespace FrostBoundServer
             string GUID = Reader.GetString();
             bool BindItNow = Reader.GetBool();
 
-            List<NetPeer> peers = new List<NetPeer>();
-            ServerInstance.m_Instance.GetConnectedPeers(peers);
-            foreach (NetPeer Peer in peers.ToArray())
+            // Empty seat and interaction IDs mean idle, never a valid lock.
+            if (string.IsNullOrWhiteSpace(GUID))
             {
-                PlayerData Data = ServerInstance.GetPlayerDataByNetPeer(Peer);
-                if (Peer.Id != Client.Id)
+                ServerSend.SendInteractResult(Client, false);
+                return;
+            }
+
+            // Reused interiors may have the same IDs in different scene instances.
+            foreach (var other in ServerInstance.m_PlayersData.GetPlayersOnScene(Player.m_Scene))
+            {
+                if (other != Player && other.m_GamePlayState == PlayerData.GamePlayState.Alive &&
+                    (other.m_CarSeat == GUID || other.m_InteractionGUID == GUID))
                 {
-                    if(Data.m_CarSeat == GUID || Data.m_InteractionGUID == GUID)
-                    {
-                        ServerSend.SendInteractResult(Client, false);
-                        ServerInstance.m_PlayersData.SetPlayerInteractionGUID(Player, "");
-                        return;
-                    }
+                    ServerSend.SendInteractResult(Client, false);
+                    return;
                 }
             }
 
             if (BindItNow)
-            {
                 ServerInstance.m_PlayersData.SetPlayerInteractionGUID(Player, GUID);
-            }
 
-            //ServerInstance.m_ScenesData.UseProp(Player.m_Scene, GUID, true);
             ServerSend.SendInteractResult(Client, true);
         }
         public static void ClientVehicleSeat(NetPeer Client, NetDataReader Reader, Server ServerInstance)
@@ -1068,7 +1075,8 @@ namespace FrostBoundServer
             {
                 string GUID = Reader.GetString();
 
-                ServerInstance.m_ScenesData.AddBreakDown(Player.m_Scene, GUID);
+                if (!string.IsNullOrWhiteSpace(GUID))
+                    ServerInstance.m_ScenesData.AddBreakDown(Player.m_Scene, GUID);
             }
         }
 

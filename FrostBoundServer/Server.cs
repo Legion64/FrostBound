@@ -158,6 +158,8 @@ namespace FrostBoundServer
             {
                 m_Config.m_ServerName = "Nameless";
             }
+            if (string.IsNullOrEmpty(m_Config.m_WorldName))
+                m_Config.m_WorldName = m_Config.m_ServerName;
 
             if (saveData != null)
             {
@@ -165,10 +167,7 @@ namespace FrostBoundServer
                 m_Weather = new WeatherManager(this, saveData.Weather);
                 m_Config.m_ExperienceMode = saveData.ExperienceMode;
 
-                if (!string.IsNullOrEmpty(saveData.ServerName))
-                {
-                    m_Config.m_ServerName = saveData.ServerName;
-                }
+                m_Config.m_WorldName = saveData.GetWorldName(m_Config.m_Seed);
             }
             else
             {
@@ -186,7 +185,11 @@ namespace FrostBoundServer
 
         public class SaveData
         {
+            public string WorldName { get; set; }
             public string ServerName { get; set; }
+            // Before separate lobby names, ServerName was also the character key.
+            public string GetWorldName(int seed) => !string.IsNullOrEmpty(WorldName) ? WorldName :
+                !string.IsNullOrEmpty(ServerName) ? ServerName : seed.ToString();
             public Timeline.SaveData Timeline { get; set; }
             public WeatherManager.SaveData Weather { get; set; }
             public string ExperienceMode { get; set; }
@@ -205,6 +208,7 @@ namespace FrostBoundServer
             }
 
             data.ExperienceMode = m_Config.m_ExperienceMode;
+            data.WorldName = m_Config.m_WorldName;
             data.ServerName = m_Config.m_ServerName;
             data.GameMode = m_Config.m_GameMode;
 

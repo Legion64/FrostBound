@@ -6,6 +6,37 @@ namespace FrostBound;
 internal static class SteamInvite
 {
     const string Command = "+connect_lobby";
+    internal static readonly Inbox Accepted = new();
+
+    // Steam can deliver the same request on multiple pipes. Only the game
+    // thread consumes it, after startup or a normal return from gameplay.
+    internal sealed class Inbox
+    {
+        ulong pending;
+        int launchChanged;
+        internal ulong Pending => Volatile.Read(ref pending);
+
+        internal void Observe(IntPtr message)
+        {
+            if (message == IntPtr.Zero) return;
+            int callback = Marshal.ReadInt32(message, 4);
+            if (callback == 1014) Interlocked.Exchange(ref launchChanged, 1); // NewUrlLaunchParameters_t
+            if (callback == 333 || callback == 337)
+                Accept(Read(callback, Marshal.ReadIntPtr(message, 8), Marshal.ReadInt32(message, 16)));
+        }
+
+        internal bool LaunchChanged() => Interlocked.Exchange(ref launchChanged, 0) != 0;
+
+        internal void Accept(ulong id)
+        {
+            if (Valid(id)) Interlocked.Exchange(ref pending, id);
+        }
+
+        internal void Discard(ulong id) => Interlocked.CompareExchange(ref pending, 0, id);
+
+        internal ulong Take(bool menuReady, bool busy) =>
+            menuReady && !busy ? Interlocked.Exchange(ref pending, 0) : 0;
+    }
 
     internal static RoomTransport.Lobby? SelectLobby(ulong id, RoomTransport.Lobby[] results) =>
         Valid(id) ? results.FirstOrDefault(row => row.Id == id && row.Players is > 0 and < RoomTransport.Capacity) : null;
@@ -24,7 +55,15 @@ internal static class SteamInvite
     internal static ulong Parse(string[] args)
     {
         int i = Array.IndexOf(args, Command);
-        if (i < 0 || i + 1 >= args.Length ||
+        if (i < 0)
+        {
+            // A launcher can pass the entire Steam connect string as a single argument.
+            foreach (string arg in args)
+                if (arg.StartsWith(Command + " ", StringComparison.Ordinal))
+                    return Parse(arg.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            return 0;
+        }
+        if (i + 1 >= args.Length ||
             !ulong.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out ulong id)) return 0;
         return Valid(id) ? id : 0;
     }

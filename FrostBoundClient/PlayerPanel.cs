@@ -99,7 +99,9 @@ internal static partial class PlayerPanel
         PlayersManager.ExitVehicleForced();
         if (scene != from)
         {
-            ModMain.ChangeMap(scene);
+            string outdoor = r.AvailableBytes > 0 ? r.GetString() : "";
+            Vector3 entrance = r.AvailableBytes == 3 * sizeof(float) ? r.GetVector3Unity() : Vector3.zero;
+            ModMain.ChangeMap(scene, outdoor, entrance);
             return;
         }
         GameManager.GetPlayerManagerComponent().TeleportPlayer(position, GameManager.GetPlayerTransform().rotation);

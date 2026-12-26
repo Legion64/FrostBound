@@ -9,7 +9,7 @@ sealed class TestWorld : IDisposable
     public SceneData Map => Server.m_ScenesData.GetSceneData(Lake);
     readonly List<VirtualPlayer> players = new();
 
-    static ServerConfig Config() => new() { m_Seed = 23, m_ServerName = "Test", m_GameMode = "Sandbox" };
+    static ServerConfig Config() => new() { m_Seed = 23, m_WorldName = "Camp", m_ServerName = "Test", m_GameMode = "Sandbox" };
 
     public static Server CreateServer() => new(Config()) { m_Rules = FilesManager.GetRules("Sandbox") };
 

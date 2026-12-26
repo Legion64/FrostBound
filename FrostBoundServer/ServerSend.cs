@@ -21,8 +21,7 @@ namespace FrostBoundServer
         {
             NetDataWriter writer = new NetDataWriter();
             writer.Put((int)Packet.Type.CFG);
-            writer.Put(CFG);
-            writer.Put(Rules);
+            writer.PutSession(CFG, Rules);
 
             Client.Send(writer, DeliveryMethod.ReliableOrdered);
         }
@@ -40,14 +39,14 @@ namespace FrostBoundServer
             }
         }
 
-        public static void SendRotation(NetPeer Client, Quaternion Rotation, int FromClient)
+        public static void SendRotation(NetPeer Client, Quaternion Rotation, int FromClient, DeliveryMethod delivery = DeliveryMethod.Unreliable)
         {
             NetDataWriter writer = new NetDataWriter();
 
             writer.Put((int)Packet.Type.ClientRotation);
             writer.Put(FromClient);
             writer.Put(Rotation);
-            Client.Send(writer, DeliveryMethod.Unreliable);
+            Client.Send(writer, delivery);
         }
 
         public static void SendPlayerSceneNotification(NetPeer Client, bool Present, int FromClient)
@@ -80,14 +79,16 @@ namespace FrostBoundServer
             Client.Send(writer, DeliveryMethod.Unreliable);
         }
 
-        public static void SendPlayerAction(NetPeer Client, int Action, int FromClient)
+        public static void SendPlayerAction(NetPeer Client, int Action, int FromClient, string stoveGuid = "")
         {
             NetDataWriter writer = new NetDataWriter();
 
             writer.Put((int)Packet.Type.ClientAction);
             writer.Put(FromClient);
             writer.Put(Action);
-            Client.Send(writer, DeliveryMethod.Unreliable);
+            // Action states are sent on change only. A lost close would leave the door open.
+            if (!string.IsNullOrEmpty(stoveGuid)) writer.Put(stoveGuid);
+            Client.Send(writer, DeliveryMethod.ReliableOrdered);
         }
 
         public static void SendPlayerFire(NetPeer Client, int FromClient)
@@ -400,8 +401,7 @@ namespace FrostBoundServer
             NetDataWriter writer = new NetDataWriter();
             writer.Put((int)Packet.Type.ServerConfigUpdated);
 
-            writer.Put(ServerInstance.m_Config);
-            writer.Put(ServerInstance.m_Rules);
+            writer.PutSession(ServerInstance.m_Config, ServerInstance.m_Rules);
 
             List<NetPeer> peers = new List<NetPeer>();
             ServerInstance.m_Instance.GetConnectedPeers(peers);
@@ -562,14 +562,24 @@ namespace FrostBoundServer
             Client.Send(writer, DeliveryMethod.ReliableOrdered);
         }
 
-        public static void SendTilt(NetPeer Client, float Tilt, int FromClient)
+        public static void SendTilt(NetPeer Client, float Tilt, int FromClient, DeliveryMethod delivery = DeliveryMethod.Unreliable)
         {
             NetDataWriter writer = new NetDataWriter();
 
             writer.Put((int)Packet.Type.ClientTilt);
             writer.Put(FromClient);
             writer.Put(Tilt);
-            Client.Send(writer, DeliveryMethod.Unreliable);
+            Client.Send(writer, delivery);
+        }
+
+        // A player can stand still for the whole visit. The initial direction
+        // must arrive even if no subsequent movement packet is sent.
+        public static void SendHeldState(NetPeer client, PlayerData player)
+        {
+            int id = player.m_PlayerID;
+            SendRotation(client, player.m_Rotation, id, DeliveryMethod.ReliableOrdered);
+            SendTilt(client, player.m_Tilt, id, DeliveryMethod.ReliableOrdered);
+            SendPlayerChangeGear(client, player.m_VisualData.m_GearInHands, player.m_VisualData.m_GearVariant, id);
         }
         public static void SendBloodLosses(NetPeer Client, int PlayerID, int BloodLosses)
         {

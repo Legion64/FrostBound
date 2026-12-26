@@ -8,6 +8,20 @@ static class RegressionTests
 {
     public static void WorkTimingRules()
     {
+        foreach (int fps in new[] { 30, 60, 144 })
+        {
+            const float hours = 10f / 60, duration = 4, activityRate = 6;
+            float fatigue = 0;
+            for (int frame = 0; frame < fps * duration; ++frame)
+            {
+                var towel = WorkTiming.Breakdown(true, hours, duration, (float)frame / fps, false);
+                fatigue += towel.ExtraHours((frame + 1f) / fps) * activityRate;
+            }
+            float naturalDrain = duration / Timeline.c_SecondsInHour * activityRate;
+            Check(Math.Abs(fatigue + naturalDrain - hours * activityRate) < .0001f,
+                $"ten-minute towel costs ten minutes of fatigue at {fps} fps");
+        }
+
         // Synthetic, distinct display times exercise the adapter without assuming game defaults.
         foreach (float seconds in new[] { 2f, 4f, 8f, 12f })
         {
@@ -213,6 +227,50 @@ static class RegressionTests
     public static void CharacterIdentity()
     {
         Check(!FilesManager.MatchesCharacter("ALFA_123","BETA_23") && !FilesManager.MatchesCharacter("ALFA_-1234567890","ALFA_1234567890") && !FilesManager.MatchesCharacter("ALFA_23","BETA_23") && FilesManager.MatchesCharacter("BETA_23","Beta_23"),"exact world and seed");
+
+        using (var first = new Server(new ServerConfig
+            { m_Seed = 23, m_WorldName = "Kış Kampı", m_ServerName = "Alpha" }))
+        {
+            Check(first.SaveToFile(), "save world under its own name");
+        }
+        using (var reopened = new Server(new ServerConfig { m_Seed = 23, m_ServerName = "Bravo" }))
+        {
+            var config = reopened.m_Config;
+            Check(config.m_ServerName == "Bravo" && config.CharacterLabel(23) == "Kış Kampı_23",
+                "rehosting changes only the server name");
+            var packet = new NetDataWriter();
+            packet.PutSession(config, new GameRules { m_PVP = true });
+            var guest = new NetDataReader(packet).GetSession();
+            Check(guest.Config.m_ServerName == "Bravo" && guest.Config.CharacterLabel(23) == "Kış Kampı_23" &&
+                guest.Rules.m_PVP, "guest receives the same character key and the current server title");
+            var legacyGuest = new NetDataReader(packet);
+            Check(legacyGuest.GetConfig().m_ServerName == "Kış Kampı" && legacyGuest.GetRules().m_PVP,
+                "older guests retain their original character key and rules");
+            Check(reopened.SaveToFile(), "save again after choosing another server name");
+        }
+        var saved = FilesManager.GetServerSavesList().Single();
+        Check(saved.Save.GetWorldName(saved.Seed) == "Kış Kampı" && saved.Save.ServerName == "Bravo",
+            "the save picker keeps the world name and suggests the last lobby name");
+
+        // Existing saves had only ServerName. Changing it on first load must
+        // still find the same character on all later loads.
+        using (var old = new Server(new ServerConfig { m_Seed = -42, m_ServerName = "Old Camp" }))
+        {
+            var legacy = old.Save();
+            legacy.WorldName = null;
+            Check(FilesManager.SaveServerToFile(legacy, old), "write legacy world");
+            var packet = new NetDataWriter();
+            packet.Put(old.m_Config);
+            packet.Put(new GameRules());
+            Check(new NetDataReader(packet).GetSession().Config.CharacterLabel(-42) == "Old Camp_-42",
+                "new guests can read an old host packet without a lobby title");
+        }
+        foreach (string title in new[] { "New lobby", "Another lobby" })
+        {
+            using var host = new Server(new ServerConfig { m_Seed = -42, m_ServerName = title });
+            Check(host.m_Config.CharacterLabel(-42) == "Old Camp_-42" &&
+                host.m_Config.m_ServerName == title && host.SaveToFile(), "legacy character survives " + title);
+        }
     }
 
 }

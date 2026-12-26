@@ -335,6 +335,7 @@ namespace FrostBoundClient
                 NetworkPlayer Player = PlayersManager.GetPlayer(ShooterID);
                 if (Player)
                 {
+                    Player.ReleaseBow();
                     Player.SetIgnorePhysicsForObject(Bullet);
                 }
                 GearItem component = Bullet.GetComponent<GearItem>();
@@ -638,7 +639,7 @@ namespace FrostBoundClient
                     Transform playerTransform = GameManager.GetPlayerTransform();
                     Vector3 Position = playerTransform.TransformPoint(transform.position);
                     Quaternion Rotation = playerTransform.rotation * transform.rotation;
-                    ClientSend.SendProjectile(Position, Rotation, __instance.m_GearArrow.name, true, __instance.m_GearArrow.GetNormalizedCondition());
+                    ClientSend.SendProjectile(Position, Rotation, HeldGear.CleanName(__instance.m_GearArrow.name), true, __instance.m_GearArrow.GetNormalizedCondition());
                 }
             }
         }

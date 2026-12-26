@@ -31,15 +31,26 @@ namespace FrostBoundClient
                 if (ModMain.Client?.m_IsReady != true) return;
                 var door = __instance.m_LoadSceneParent != null
                     ? __instance.m_LoadSceneParent.gameObject : __instance.gameObject;
-                string pendingTarget = string.IsNullOrEmpty(__instance.m_SceneToLoad)
-                    ? __instance.GetSceneToLoad() : __instance.m_SceneToLoad;
+                string pendingTarget = __instance.GetSceneToLoad();
                 string pendingEntrance = GetTransitionGuid(door);
                 transition.Door(pendingTarget, pendingEntrance);
                 FrostBound.Logger.Log($"Door {door.scene.name} -> {pendingTarget} [{pendingEntrance}]");
             }
         }
 
-        internal static string PrepareMap(string scene) => transition.PrepareMap(scene);
+        // Instanced cabin prefabs can point to another region by default.
+        // A teleported guest has no local entrance record for the native lookup.
+        [HarmonyLib.HarmonyPatch(typeof(LoadScene), nameof(LoadScene.GetSceneToLoad))]
+        private static class ResolveCabinExit
+        {
+            private static void Postfix(ref string __result)
+            {
+                if (ModMain.Client?.m_IsReady != true || string.IsNullOrEmpty(__result)) return;
+                __result = transition.ExitTarget(ModMain.GetCurrentSceneName(), __result, GameManager.IsOutDoorsScene(__result));
+            }
+        }
+
+        internal static string PrepareMap(string scene, string outdoor) => transition.PrepareMap(scene, outdoor);
 
         internal static string Arrive(string local)
         {
@@ -1155,9 +1166,11 @@ namespace FrostBoundClient
 
                 if (!GameManager.IsOutDoorsScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name))
                 {
-                    if (GameManager.m_SceneTransitionData != null)
+                    // During Empty and early loading there is no scene key yet.
+                    string scene = GameManager.m_SceneTransitionData?.m_SceneSaveFilenameCurrent;
+                    if (!string.IsNullOrEmpty(scene))
                     {
-                        __result = (WorldSeed + ModMain.GetDeterministicSeed(GameManager.m_SceneTransitionData.m_SceneSaveFilenameCurrent)) ^ seed;
+                        __result = (WorldSeed + ModMain.GetDeterministicSeed(scene)) ^ seed;
                     }
                 }
             }

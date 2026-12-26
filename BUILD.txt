@@ -1,4 +1,4 @@
-FrostBound 0.2.0-alpha.1 • The Long Dark 2.61 Steam Windows x64
+FrostBound 0.3.0-alpha.1 • The Long Dark 2.61 Steam Windows x64
 Original SkyCoop by Filigrani & REDcat, MIT copyright (c) 2021 Filigrani
 https://github.com/Filigrani/SkyCoop/tree/d141b5eb59c276231cf953429e85582a6fbdf5e0
 
@@ -25,7 +25,18 @@ to the last command to narrow the run, for example Inventory, Steam or
 Network.RosterAndTeleport. Results go to Output/integration-results.xml.
 The Steam suite simulates Steam and uses real loopback sockets and LiteNetLib.
 
-After preparing the runtime above, run the same mutation check as Windows CI
+For the optional two-player visual test, close the game, keep Steam signed in
+and run the following command from an interactive Windows desktop after the
+first successful FrostBound launch. See VisualChecks/README.md for setup.
+
+    ./VisualChecks/Run.ps1
+
+The two temporary clients run silently on a private desktop and use the GPU.
+Open index.html in the new Output/VisualChecks run folder to compare frames.
+Use ./VisualChecks/Run.ps1 -SelfTest to build both tools and test the image
+rules without launching the game. This is the check used in Windows CI.
+
+After preparing the runtime above, run the Mutation Score workflow's check
 from the repository root with PowerShell 7. The full run also needs Windows
 PowerShell, Git, Node.js 22 or newer and Inno Setup 6. Use -Compiler to
 specify ISCC.exe if it is outside the default installation and PATH.
@@ -35,7 +46,7 @@ specify ISCC.exe if it is outside the default installation and PATH.
 The check runs all scenarios in Checks/Program.cs, localization, RelayProbe,
 packaging, launcher tests and both Node.js test suites. Use -IntegrationOnly
 to run just the integration scenarios. Tests run against clean copies first,
-then against one deliberate change at a time. Windows CI requires at least
+then against one deliberate change at a time. Mutation Score requires at least
 90% of all listed mutations to be caught. Output/mutation-results.md lists
 the overall score, group scores, integration coverage and each replacement.
 

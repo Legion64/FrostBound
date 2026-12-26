@@ -1,0 +1,4 @@
+interface:
+  display_name: "FrostBound Visual Checks"
+  short_description: "Test this session's changes with two local game clients"
+  default_prompt: "Use $frostbound-visual-checks to identify what changed in this session, run the relevant checks with two silent local clients, and review the images from both sides."

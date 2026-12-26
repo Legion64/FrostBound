@@ -8,12 +8,12 @@ using System.Collections.Generic;
 
 [assembly: AssemblyTitle("FrostBound")]
 [assembly: AssemblyProduct("FrostBound")]
-[assembly: AssemblyVersion("0.2.0.1")]
-[assembly: AssemblyFileVersion("0.2.0.1")]
-[assembly: AssemblyInformationalVersion("0.2.0-alpha.1")]
+[assembly: AssemblyVersion("0.3.0.1")]
+[assembly: AssemblyFileVersion("0.3.0.1")]
+[assembly: AssemblyInformationalVersion("0.3.0-alpha.1")]
 internal static class Setup
 {
-    const string Title = "FrostBound 0.2.0-alpha.1  •  The Long Dark 2.61";
+    const string Title = "FrostBound 0.3.0-alpha.1  •  The Long Dark 2.61";
     [STAThread]
     static int Main()
     {

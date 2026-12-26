@@ -45,28 +45,24 @@ namespace FrostBound
                     Application.runInBackground = true; // Always running in bg
                 }
 
-                if (IsMultiplayer())
-                {
-                    GameManager.m_IsPaused = false;
-                }else if (GearSpawnsRipper.s_Active)
-                {
-                    GameManager.m_IsPaused = true;
-                }
+                UpdatePauseState();
             }
+        }
+
+        static void UpdatePauseState()
+        {
+            // Preserve PauseForLoading while Unity replaces the player and camera.
+            if (IsMultiplayer())
+            {
+                if (GameManager.m_IsPaused && !Minimalizer.s_LoadingFlag && !InterfaceManager.IsPanelLoadingEnabledOrLoading())
+                    GameManager.m_IsPaused = false;
+            }
+            else if (GearSpawnsRipper.s_Active) GameManager.m_IsPaused = true;
         }
         [HarmonyLib.HarmonyPatch(typeof(InputManager), "PauseGame")]
         public static class InputManager_DuckYOuPause
         {
-            public static void Postfix()
-            {
-                if (IsMultiplayer())
-                {
-                    GameManager.m_IsPaused = false;
-                }else if (GearSpawnsRipper.s_Active)
-                {
-                    GameManager.m_IsPaused = true;
-                }
-            }
+            public static void Postfix() => UpdatePauseState();
         }
 
         public static bool IsMultiplayer()
@@ -110,7 +106,6 @@ namespace FrostBound
                 Server.DisconnectAllPlayers("Server shutdown", true);
             }
 
-            RoomMenu.Close();
             base.OnApplicationQuit();
         }
 
@@ -152,6 +147,7 @@ namespace FrostBound
             base.OnLateUpdate();
 
             SleepHook.LateUpdate();
+            StoveDoors.LateUpdate();
         }
 
         public override void OnUpdate()
@@ -308,12 +304,32 @@ namespace FrostBound
             return true;
         }
 
-        public static void ChangeMap(string Scene)
+        public static void ChangeMap(string scene, string outdoor, Vector3 entrance)
         {
-            string asset = Minimalizer.PrepareMap(Scene);
-            EmptyScene.s_SceneLoadFromEmpty = asset;
-            Minimalizer.s_SceneSpawnOverride = asset;
-            SceneManager.LoadEmptyScene();
+            bool validReturn = !string.IsNullOrEmpty(outdoor) && GameManager.IsOutDoorsScene(outdoor) &&
+                float.IsFinite(entrance.sqrMagnitude) && entrance != Vector3.zero;
+            string asset = Minimalizer.PrepareMap(scene, validReturn ? outdoor : "");
+            var data = GameManager.m_SceneTransitionData;
+            if (!GameManager.IsOutDoorsScene(asset))
+            {
+                if (validReturn)
+                {
+                    data.m_LastOutdoorScene = outdoor;
+                    data.m_PosBeforeInteriorLoad = entrance;
+                }
+                else if (GameManager.IsOutDoorsScene(GameManager.m_ActiveScene))
+                {
+                    data.m_LastOutdoorScene = GameManager.m_ActiveScene;
+                    data.m_PosBeforeInteriorLoad = GameManager.GetPlayerTransform().position;
+                }
+            }
+            // Keep the instance key for saves, but load the Unity asset once.
+            // A spawn override left over from LoadEmptyScene hijacks the next door.
+            Minimalizer.s_SceneSpawnOverride = "";
+            data.m_SceneSaveFilenameNextLoad = scene;
+            data.m_SpawnPointName = "";
+            data.m_ForceNextSceneLoadTriggerScene = "";
+            GameManager.LoadSceneWithLoadingScreen(asset);
         }
 
         public static void SetupSurvivalSettings(string ExperienceMode, int Seed, string SceneToSpawn = "")

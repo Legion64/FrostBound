@@ -15,6 +15,8 @@ internal sealed class SceneTransition
 
     string target = "", entrance = "";
     bool direct;
+    string returnRegion = "";
+    string directInterior = "";
 
     internal void Door(string scene, string guid)
     {
@@ -23,17 +25,27 @@ internal sealed class SceneTransition
         direct = false;
     }
 
-    internal string PrepareMap(string scene)
+    internal string PrepareMap(string scene, string outdoor)
     {
         target = TransitionIdentity.LoadTarget(scene, out entrance);
+        directInterior = "";
+        returnRegion = entrance.Length > 0 ? outdoor : "";
         direct = true;
         return target;
     }
+
+    // A direct load can have a bare local asset name even though the network
+    // scene identifies an instance. Only redirect outdoor exits of that instance.
+    internal string ExitTarget(string current, string destination, bool outdoors) =>
+        outdoors && returnRegion.Length > 0 && directInterior.Length > 0 && current == directInterior
+            ? returnRegion : destination;
 
     internal string Arrive(string local)
     {
         string result = direct ? TransitionIdentity.MapArrival(local, target, entrance)
             : TransitionIdentity.NetworkScene(local, target, entrance);
+        directInterior = direct && returnRegion.Length > 0 && result == target + "_" + entrance ? result : "";
+        if (directInterior.Length == 0) returnRegion = "";
         target = entrance = "";
         direct = false;
         return result;

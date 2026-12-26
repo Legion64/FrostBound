@@ -73,7 +73,7 @@ namespace FrostBound
             public OtherPlayerGear(IntPtr ptr) : base(ptr) { }
             public string m_GearName = "";
             public NetworkPlayer.GearHandPose m_HandPose = 0; 
-            public Light m_FlareLight;
+            internal HeldLightVisual? LightVisual;
         }
         public class OtherPlayerBullet : MonoBehaviour
         {
@@ -1228,6 +1228,16 @@ namespace FrostBound
             public Vector3 m_LastPosition = Vector3.zero;
             private readonly RunCycle run = new RunCycle();
             private RunRig leftRun, rightRun;
+            private CarryRig? carry;
+            private CoveredSkin? skin;
+            private GearHandPose appliedPose;
+            private HeldGear heldItem = HeldGear.Empty;
+            void OnDestroy() => carry?.Dispose();
+            internal void ReleaseBow()
+            {
+                if (m_GearHandPose == GearHandPose.Bow) carry?.ReleaseBow();
+            }
+            private OtherPlayerGear? equipped;
             private Vector3 filteredVelocity;
             private bool sampledPosition;
             private int lastContact = int.MinValue;
@@ -1237,6 +1247,8 @@ namespace FrostBound
                 sampledPosition = false;
                 lastContact = int.MinValue;
                 run.Reset();
+                carry = null;
+                appliedPose = GearHandPose.None;
             }
             public float m_MinimalSpeed = 0.1f;
             public float m_Smoother = 0.1f;
@@ -1380,22 +1392,25 @@ namespace FrostBound
 
             public void SetGear(string GearName, int GearVariant)
             {
+                GearName = HeldGear.CleanName(GearName);
                 m_VisualData.m_GearInHands = GearName;
                 m_VisualData.m_GearVariant = GearVariant;
 
-                m_GearHandPose = GearHandPose.None;
-                foreach (OtherPlayerGear Gear in m_VisualGears)
+                heldItem = new HeldGear(GearName, GearVariant);
+                var selected = m_VisualGears.Find(g => g.m_GearName == GearName);
+                if (selected == null && heldItem.BaseModel != GearName)
+                    selected = m_VisualGears.Find(g => g.m_GearName == heldItem.BaseModel);
+                if (equipped != null && equipped != selected)
                 {
-                    bool held = Gear.m_GearName == GearName;
-                    if (held) m_GearHandPose = Gear.m_HandPose;
-                    if (Gear.m_FlareLight)
-                    {
-                        bool burning = held && new HeldGear(GearName, GearVariant).Lit;
-                        Gear.m_FlareLight.enabled = burning;
-                        var flare = Gear.GetComponent<FlareItem>();
-                        if (flare && flare.m_FXGameObject) flare.m_FXGameObject.SetActive(burning);
-                    }
-                    Gear.gameObject.SetActive(held);
+                    equipped.LightVisual?.Set(HeldGear.Empty);
+                    equipped.gameObject.SetActive(false);
+                }
+                equipped = selected;
+                m_GearHandPose = selected != null ? selected.m_HandPose : GearHandPose.None;
+                if (selected != null)
+                {
+                    selected.gameObject.SetActive(true);
+                    selected.LightVisual?.Set(heldItem);
                 }
                 if (m_Animator) m_Animator.SetInteger("Gear", (int)m_GearHandPose);
             }
@@ -1454,6 +1469,7 @@ namespace FrostBound
                 {
                     m_EyebrowsMesh.SetActive(ClothingCombininizer.CanShowBrows(m_VisualData.m_ClothingData.m_Hat1, m_VisualData.m_ClothingData.m_Hat2));
                 }
+                var covered = CoveredSkin.Region.None;
                 foreach (GameObject Mesh in m_ClothingMeshes)
                 {
                     bool HasIt = Data.HasThis(Mesh.name);
@@ -1497,10 +1513,15 @@ namespace FrostBound
 
                         if (Rend)
                         {
-                            Rend.GetComponent<Renderer>().material.SetFloat("_blend_amt", DamageFloat);
+                            Rend.material.SetFloat("_blend_amt", DamageFloat);
+                            if (Mesh.name == Data.m_Body || Mesh.name == Data.m_Body2)
+                                covered |= CoveredSkin.Top(Mesh.name);
+                            else if (Mesh.name == Data.m_Gloves)
+                                covered |= CoveredSkin.Region.Hands;
                         }
                     }
                 }
+                skin?.Apply(covered);
             }
 
             public void SetClothing(DataStr.ClothingData Data)
@@ -1587,34 +1608,39 @@ namespace FrostBound
 
             public void LoadEquipment()
             {
-                AddPlaceholderHoldingGear(this, "GEAR_Rifle", new Vector3(-0.23f, 0.32f, -0.047f), new Vector3(75, 90, 0), GearHandPose.Rifle);
-                AddPlaceholderHoldingGear(this, "GEAR_Revolver", new Vector3(0, 0.15f, -0.06f), new Vector3(90, 0, 0), GearHandPose.Pistol);
+                AddPlaceholderHoldingGear(this, "GEAR_Rifle", GearHandPose.Rifle);
+                AddPlaceholderHoldingGear(this, "GEAR_Revolver", new Vector3(0.055f, 0.18f, -0.063f), new Vector3(90, 0, 0), GearHandPose.Pistol);
                 AddPlaceholderHoldingGear(this, "GEAR_Bow");
-                AddPlaceholderHoldingGear(this, "GEAR_FlareGun", new Vector3(0.05f, 0.14f, -0.07f), new Vector3(90, 0, 0), GearHandPose.Pistol);
+                AddPlaceholderHoldingGear(this, "GEAR_FlareGun", new Vector3(0.05f, 0.15f, -0.062f), new Vector3(90, 0, 0), GearHandPose.Pistol);
 
-                AddPlaceholderHoldingGear(this, "GEAR_Stone", new Vector3(0, 0.095f, -0.053f), new Vector3(0, 0, 0));
-                AddPlaceholderHoldingGear(this, "GEAR_NoiseMaker", new Vector3(0.03f, 0.08f, -0.05f), new Vector3(-30, 0, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_Stone", new Vector3(0.009f, 0.069f, -0.05f), Vector3.zero);
+                AddPlaceholderHoldingGear(this, "GEAR_NoiseMaker", new Vector3(0, 0.04f, -0.041f), Vector3.zero);
 
-                AddPlaceholderHoldingGear(this, "GEAR_SprayPaintCanGlyphA");
+                var sprayGrip = new Vector3(-0.102f, 0.09f, -0.043f);
+                AddPlaceholderHoldingGear(this, "GEAR_SprayPaintCan", sprayGrip, new Vector3(0, 0, 270));
+                AddPlaceholderHoldingGear(this, "GEAR_SprayPaintCanGlyphA", sprayGrip, new Vector3(0, 0, 270));
 
                 AddPlaceholderHoldingGear(this, "GEAR_WoodMatches");
                 AddPlaceholderHoldingGear(this, "GEAR_PackMatches");
 
                 AddPlaceholderHoldingGear(this, "GEAR_KeroseneLampB", GearHandPose.Lantern);
+                AddPlaceholderHoldingGear(this, "GEAR_KeroseneLamp_Spelunkers", GearHandPose.Lantern);
+                AddPlaceholderHoldingGear(this, "GEAR_Flashlight");
+                AddPlaceholderHoldingGear(this, "GEAR_Flashlight_LongLasting");
                 AddPlaceholderHoldingGear(this, "GEAR_BlueFlare");
                 AddPlaceholderHoldingGear(this, "GEAR_FlareA");
                 AddPlaceholderHoldingGear(this, "GEAR_Torch");
 
-                AddPlaceholderHoldingGear(this, "GEAR_EmergencyStim", new Vector3(0.01f, 0.07f, -0.047f), new Vector3(0, 6, 0), GearHandPose.GenericHold);
+                AddPlaceholderHoldingGear(this, "GEAR_EmergencyStim", new Vector3(0, 0.077f, -0.043f), Vector3.zero);
 
-                AddPlaceholderHoldingGear(this, "GEAR_Hatchet", new Vector3(0.1f, 0.135f, -0.05f), new Vector3(90, 180, 180));
-                AddPlaceholderHoldingGear(this, "GEAR_HatchetImprovised", new Vector3(0.05f, 0.09f, -0.05f), new Vector3(90, 180, 180), GearHandPose.GenericHold);
-                AddPlaceholderHoldingGear(this, "GEAR_Knife", new Vector3(0.09f, 0.11f, -0.061f), new Vector3(75, 0, 0), GearHandPose.GenericHold);
-                AddPlaceholderHoldingGear(this, "GEAR_KnifeImprovised", new Vector3(0.09f, 0.11f, -0.061f), new Vector3(75, 0, 0));
-                AddPlaceholderHoldingGear(this, "GEAR_JeremiahKnife", new Vector3(0.09f, 0.11f, -0.061f), new Vector3(75, 0, 0));
-                AddPlaceholderHoldingGear(this, "GEAR_KnifeScrapMetal", new Vector3(0.08f, 0.11f, -0.051f), new Vector3(0, 270, 300));
-                AddPlaceholderHoldingGear(this, "GEAR_Hammer", new Vector3(0.09f, 0.11f, -0.1f), new Vector3(80, 0, 0));
-                AddPlaceholderHoldingGear(this, "GEAR_Prybar", new Vector3(0.09f, 0.1f, -0.02f), new Vector3(350, 0, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_Hatchet", new Vector3(0.112f, 0.126f, -0.043f), new Vector3(90, 180, 180));
+                AddPlaceholderHoldingGear(this, "GEAR_HatchetImprovised", new Vector3(0.095f, 0.09f, -0.043f), new Vector3(90, 180, 180));
+                AddPlaceholderHoldingGear(this, "GEAR_Knife", new Vector3(0.078f, 0.087f, -0.057f), new Vector3(90, 0, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_KnifeImprovised", new Vector3(0.065f, 0.087f, -0.056f), new Vector3(90, 0, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_JeremiahKnife", new Vector3(0.078f, 0.087f, -0.057f), new Vector3(90, 0, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_KnifeScrapMetal", new Vector3(0.074f, 0.092f, -0.048f), new Vector3(0, 90, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_Hammer", new Vector3(0.092f, 0.09f, -0.08f), new Vector3(90, 0, 0));
+                AddPlaceholderHoldingGear(this, "GEAR_Prybar", new Vector3(0.095f, 0.055f, -0.025f), Vector3.zero);
 
                 AddPlaceholderHoldingGear(this, "GEAR_Camera", new Vector3(0, 0.09f, -0.03f), new Vector3(0, 0, 270));
                 AddPlaceholderHoldingGear(this, "GEAR_RabbitCarcass", GearHandPose.Pistol);
@@ -1626,6 +1652,9 @@ namespace FrostBound
                 m_Vest = AddVest(new Vector3(0, 0, -0.28f), new Vector3(90, 0, 0), new Vector3(1, 9, 1));
                 m_Respirator = AddRespirator(new Vector3(0, 0.06f, 0.06f), new Vector3(0, 0, 0), new Vector3(1.35f, 1, 1.2f)); // DLC
 
+                var body = transform.Find("Body_mesh");
+                if (body && body.GetComponent<SkinnedMeshRenderer>() is { } renderer)
+                    skin ??= new CoveredSkin(renderer);
                 m_HairMesh = transform.FindChild("Hair_mesh").gameObject;
                 m_BeardMesh = transform.FindChild("Beard_mesh").gameObject;
                 m_EyebrowsMesh = transform.FindChild("Eyebrows_mesh").gameObject;
@@ -1939,19 +1968,20 @@ namespace FrostBound
 
             public static void AddVisualGear(string GearName, GameObject Obj, GearHandPose HandPose, Comps.NetworkPlayer Player)
             {
+                var item = new HeldGear(GearName, 0);
+                if (item.Light == HandLight.Match)
+                {
+                    var stick = new GameObject("Held match") { layer = Obj.layer };
+                    stick.SetActive(false);
+                    stick.transform.SetParent(Obj.transform.parent, false);
+                    Obj.transform.SetParent(stick.transform, false);
+                    Obj = stick;
+                }
                 Comps.OtherPlayerGear Gear = Obj.AddComponent<Comps.OtherPlayerGear>();
                 Gear.m_GearName = GearName;
                 Gear.m_HandPose = HeldGear.Pose(GearName, HandPose);
-                if (new HeldGear(GearName, 0).IsFlare)
-                {
-                    var light = Obj.AddComponent<Light>();
-                    light.type = LightType.Point;
-                    light.color = GearName == "GEAR_BlueFlare" ? new Color(.2f, .5f, 1f) : new Color(1f, .12f, .04f);
-                    light.range = 9f;
-                    light.intensity = 3f;
-                    light.enabled = false;
-                    Gear.m_FlareLight = light;
-                }
+                if (item.Light != HandLight.None)
+                    Gear.LightVisual = new HeldLightVisual(Obj, item);
                 Player.m_VisualGears.Add(Gear);
             }
 
@@ -1993,6 +2023,8 @@ namespace FrostBound
                             NewMatsArr[i] = ReferenceMaterial;
                         }
                         Mesh.SetMaterialArray(NewMatsArr);
+                        if (GearName is "GEAR_BaseballCap" or "GEAR_RabbitskinHat")
+                            CoveredSkin.FitHat(T.GetComponent<SkinnedMeshRenderer>(), m_Animator.GetBoneTransform(HumanBodyBones.Head));
                         m_ClothingMeshes.Add(T.gameObject);
                     }
                 }
@@ -2152,6 +2184,11 @@ namespace FrostBound
                     m_Animator.SetFloat("Speed", AnimatorSpeed);
 
                     m_Animator.SetInteger("Gear", (int)m_GearHandPose);
+                    if (appliedPose != m_GearHandPose && m_PlayerID >= 0 && m_Animator.isInitialized)
+                    {
+                        CarryRig.Equip(m_Animator, m_GearHandPose);
+                        appliedPose = m_GearHandPose;
+                    }
                     m_Animator.SetInteger("Action", (int)m_Action);
 
                     float PreviousDirectionX = m_Animator.GetFloat("DirectionX");
@@ -2226,8 +2263,6 @@ namespace FrostBound
             {
                 AnimateMouth();
 
-                Vector3 Angle = new Vector3(m_Tilt, 0, 0);
-
                 if (m_Tilt < m_TiltLimits.x)
                 {
                     m_Tilt = m_TiltLimits.x;
@@ -2237,6 +2272,7 @@ namespace FrostBound
                     m_Tilt = m_TiltLimits.y;
                 }
 
+                Vector3 Angle = new Vector3(heldItem.SpineAngle(m_Tilt), 0, 0);
                 if (m_Action == Actions.Knocked || m_Action == Actions.Death || m_Action == Actions.Harvesting || m_Action == Actions.Igniting || m_Action == Actions.Sleep)
                 {
                     Angle.x = 0;
@@ -2270,6 +2306,22 @@ namespace FrostBound
                     }
                     else lastContact = int.MinValue;
                     m_TiltTarget.SetLocalEulerAngles(Angle, RotationOrder.OrderXYZ);
+                }
+
+                if (m_PlayerID >= 0 && m_Animator && m_Animator.isHuman &&
+                    (carry != null || equipped != null))
+                {
+                    carry ??= new CarryRig(m_Animator);
+                    bool available = m_Action == Actions.None && !m_VisualData.m_InVehicle;
+                    bool carryOnly = equipped?.LightVisual != null || m_GearHandPose == GearHandPose.Bow ||
+                        heldItem.Name == "GEAR_RabbitCarcass";
+                    if (equipped != null && carryOnly && equipped.gameObject.activeSelf != available)
+                    {
+                        equipped.gameObject.SetActive(available);
+                        equipped.LightVisual?.Set(available ? heldItem : HeldGear.Empty);
+                    }
+                    carry.Apply(transform, heldItem, m_GearHandPose, equipped, m_Tilt,
+                        available, run.Speed);
                 }
 
                 if (m_CameraAttention)

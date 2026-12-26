@@ -291,6 +291,7 @@ namespace FrostBoundServer
             if (Player != null)
             {
                 Player.m_Scene = Scene;
+                Player.m_VisualData.m_StoveGuid = "";
                 Player.m_InteractionGUID = "";
                 SetPlayerCarSeatGUID(Player, "");
                 Player.m_IsWorking = false;
@@ -405,7 +406,7 @@ namespace FrostBoundServer
 
             return PlayerHearing.None;
         }
-        public void PlayerChangeAction(int Index, int Action, bool Broadcast = true)
+        public void PlayerChangeAction(int Index, int Action, bool Broadcast = true, string stoveGuid = "")
         {
             DataStr.PlayerData Player = GetPlayer(Index);
             if (Player != null)
@@ -417,6 +418,7 @@ namespace FrostBoundServer
                     return;
                 }
 
+                Player.m_VisualData.m_StoveGuid = stoveGuid;
                 if (Broadcast)
                 {
                     if (s_Server != null)
@@ -429,7 +431,7 @@ namespace FrostBoundServer
 
                                 if (OtherPlayer.m_Scene == Player.m_Scene)
                                 {
-                                    ServerSend.SendPlayerAction(s_Server.GetClient(OtherPlayerID), Action, Index);
+                                    ServerSend.SendPlayerAction(s_Server.GetClient(OtherPlayerID), Action, Index, stoveGuid);
                                 }
                             }
                         }

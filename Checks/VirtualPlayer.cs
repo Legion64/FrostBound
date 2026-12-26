@@ -18,9 +18,13 @@ sealed class VirtualPlayer : IDisposable
     public int Arrivals => arrivals;
     public int Teleports { get; private set; }
     public string Origin { get; private set; }
+    public (string Scene, Vector3 Position)? OutdoorReturn { get; private set; }
     public Vector3 SpawnPosition { get; private set; }
     public Dictionary<int, HeldGear> ObservedGear { get; } = new();
+    public Dictionary<int, float> ObservedTilt { get; } = new();
+    public Dictionary<int, string> OpenStoves { get; } = new();
     public List<string> Broken { get; } = new();
+    bool? interactionGranted;
     HeldGear held = HeldGear.Empty;
     public NetworkSimulator Network { get; } = new();
     public DataStr.PlayerData State => world.Server.m_PlayersData.GetPlayer(id);
@@ -57,10 +61,18 @@ sealed class VirtualPlayer : IDisposable
         EnterScene(TestWorld.Lake);
     }
 
-    public void EnterScene(string scene)
+    public void EnterScene(string scene, (string Scene, Vector3 Position)? outdoor = null)
     {
         int previous = arrivals;
-        Send(Packet.Type.ClientLoadedScene, w => w.Put(scene));
+        Send(Packet.Type.ClientLoadedScene, w =>
+        {
+            w.Put(scene);
+            if (outdoor is { } exit)
+            {
+                w.Put(exit.Scene);
+                w.Put(exit.Position);
+            }
+        });
         world.Wait(() => arrivals > previous && State.m_Scene == scene &&
             State.m_GamePlayState == DataStr.PlayerData.GamePlayState.Alive, name + " entering " + scene);
     }
@@ -92,32 +104,40 @@ sealed class VirtualPlayer : IDisposable
     }
 
     public void RequestPickup(string guid) => Send(Packet.Type.ClientPickUpGear, w => w.Put(guid));
+    public bool TryInteract(string guid)
+    {
+        interactionGranted = null;
+        Send(Packet.Type.ClientTryInteract, w => { w.Put(guid); w.Put(true); });
+        world.Wait(() => interactionGranted.HasValue, name + " interaction result");
+        return interactionGranted.Value;
+    }
     public void Confirm(string token) => Send(Packet.Type.PickupResult, w => { w.Put(token); w.Put(true); });
     public void Sleep(bool sleeping) => Send(Packet.Type.ClientAction, w => w.Put(sleeping ? 7 : 0));
 
-    public bool Hold(string item, bool burning = false)
+    public bool Hold(string item, bool burning = false, bool highBeam = false,
+        BowPose bow = BowPose.Empty, bool hardened = false)
     {
-        if (!HeldGear.Update(ref held, item, burning)) return false;
+        if (!HeldGear.Update(ref held, item, burning, highBeam, bow, hardened)) return false;
         Send(Packet.Type.ClientHoldigGear, w => { w.Put(held.Name); w.Put(held.Variant); });
         return true;
     }
 
     void Receive(NetDataReader reader, DeliveryMethod delivery)
     {
-        switch ((Packet.Type)reader.GetInt())
+        var type = (Packet.Type)reader.GetInt();
+        switch (type)
         {
             case Packet.Type.Welcome:
                 id = reader.GetInt();
                 Send(Packet.Type.Welcome, w => w.Put(name));
                 break;
             case Packet.Type.CFG:
-                Check(reader.GetConfig().m_Seed == 23, name + " sandbox config");
-                Pvp = reader.GetRules().m_PVP;
-                ready = true;
-                break;
             case Packet.Type.ServerConfigUpdated:
-                reader.GetConfig();
-                Pvp = reader.GetRules().m_PVP;
+                var (config, rules) = reader.GetSession();
+                Check(config.m_Seed == 23 && config.m_ServerName == "Test" &&
+                    config.CharacterLabel(config.m_Seed) == "Camp_23", name + " sandbox config");
+                Pvp = rules.m_PVP;
+                if (type == Packet.Type.CFG) ready = true;
                 break;
             case Packet.Type.ClientRequestRespawn:
                 SpawnPosition = reader.GetVector3();
@@ -144,13 +164,33 @@ sealed class VirtualPlayer : IDisposable
                 Origin = reader.GetString();
                 Destination = reader.GetString();
                 Location = reader.GetVector3();
+                OutdoorReturn = reader.AvailableBytes == 0 ? null : (reader.GetString(), reader.GetVector3());
                 break;
             case Packet.Type.ClientHoldigGear:
+                Check(delivery == DeliveryMethod.ReliableOrdered, "gear changes must arrive in order");
                 int sender = reader.GetInt();
                 ObservedGear[sender] = new HeldGear(reader.GetString(), reader.GetInt());
                 break;
+            case Packet.Type.ClientTilt:
+                int tilted = reader.GetInt();
+                ObservedTilt[tilted] = reader.GetFloat();
+                break;
+            case Packet.Type.ClientAction:
+                Check(delivery == DeliveryMethod.ReliableOrdered, "action changes must arrive in order");
+                int actor = reader.GetInt();
+                reader.GetInt();
+                if (reader.AvailableBytes > 0) OpenStoves[actor] = reader.GetString(64);
+                else OpenStoves.Remove(actor);
+                break;
+            case Packet.Type.ClientScene:
+                int player = reader.GetInt();
+                if (!reader.GetBool()) OpenStoves.Remove(player);
+                break;
             case Packet.Type.ClientBreakDown:
                 Broken.Add(reader.GetString());
+                break;
+            case Packet.Type.ClientTryInteract:
+                interactionGranted = reader.GetBool();
                 break;
             case Packet.Type.ClientChatMessage:
                 if (reader.GetInt() == -1) Error = reader.GetString();

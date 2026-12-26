@@ -1,19 +1,20 @@
 using Il2Cpp;
-using Il2CppEasyRoads3Dv3;
 using Il2CppTLD.PDID;
 using FrostBound;
-using FrostBoundServer;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityEngine;
 
 namespace FrostBoundClient
 {
     public static class BreakDownHook
     {
+        internal static string GetId(BreakDown item)
+        {
+            var guid = item.GetComponent<ObjectGuid>();
+            string id = guid ? guid.GetPDID() : "";
+            if (!string.IsNullOrWhiteSpace(id)) return id;
+            var position = item.transform.position;
+            return BreakdownIdentity.At(item.gameObject.name, position.x, position.y, position.z);
+        }
+
         [HarmonyLib.HarmonyPatch(typeof(Panel_BreakDown), "Enable")]
         private static class Panel_BreakDown_Enable
         {
@@ -23,18 +24,12 @@ namespace FrostBoundClient
 
                 if (!enable)
                 {
-                    ClientSend.SendFinishInteract();
-
-                    if (__instance.m_BreakDown && !__instance.m_BreakDown.gameObject.active)
+                    if (__instance.m_BreakDown && !__instance.m_BreakDown.gameObject.activeSelf)
                     {
-                        ObjectGuid ObjGUID = __instance.m_BreakDown.gameObject.GetComponent<ObjectGuid>();
-
-                        if (ObjGUID != null)
-                        {
-                            ClientSend.SendBreakDown(ObjGUID.GetPDID());
-                        }
+                        ClientSend.SendBreakDown(GetId(__instance.m_BreakDown));
                         __instance.m_BreakDown = null;
                     }
+                    ClientSend.SendFinishInteract();
                 }
             }
         }
@@ -75,16 +70,22 @@ namespace FrostBoundClient
 
         public static void HandleRemove(string GUID)
         {
-            GameObject Obj = PdidTable.GetGameObject(GUID);
-            if (Obj != null)
+            if (string.IsNullOrWhiteSpace(GUID)) return;
+            if (GUID.StartsWith(BreakdownIdentity.Prefix, StringComparison.Ordinal))
             {
-                BreakDown BreakDown = Obj.GetComponent<BreakDown>();
-
-                if (BreakDown != null)
+                // Use the game's scene registry, including when replaying a save
+                // before the joining player has interacted with the furniture.
+                foreach (var item in BreakDown.m_BreakDownObjects)
                 {
-                    BreakDown.DoBreakDown(false);
+                    if (!item || !item.gameObject.activeSelf || GetId(item) != GUID) continue;
+                    item.DoBreakDown(false);
+                    break;
                 }
+                return;
             }
+            var obj = PdidTable.GetGameObject(GUID);
+            var target = obj ? obj.GetComponent<BreakDown>() : null;
+            if (target != null && target.gameObject.activeSelf) target.DoBreakDown(false);
         }
 
         public static void DoBreak(BreakDown BreakDown)
@@ -92,8 +93,19 @@ namespace FrostBoundClient
             if (BreakDown != null)
             {
                 HarvestableManagern_PerformInteraction.s_ByPass = true;
-                BreakDown.PerformInteraction();
-                HarvestableManagern_PerformInteraction.s_ByPass = false;
+                try
+                {
+                    BreakDown.PerformInteraction();
+                }
+                finally
+                {
+                    HarvestableManagern_PerformInteraction.s_ByPass = false;
+                    // Native interaction may show a warning without ever opening
+                    // the panel. In that case there will be no close callback.
+                    var panel = InterfaceManager.GetPanel<Panel_BreakDown>();
+                    if (!panel || !panel.IsEnabled() || panel.m_BreakDown != BreakDown)
+                        ClientSend.SendFinishInteract();
+                }
             }
         }
     }

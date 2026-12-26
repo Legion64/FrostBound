@@ -50,8 +50,7 @@ namespace FrostBound
 
         public static void ServerConfig(NetDataReader Reader)
         {
-            DataStr.ServerConfig CFG = Reader.GetConfig();
-            DataStr.GameRules Rules = Reader.GetRules();
+            var (CFG, Rules) = Reader.GetSession();
 
             ApplyConfig(CFG);
             ApplyRules(Rules);
@@ -86,8 +85,7 @@ namespace FrostBound
 
         public static void ServerConfigUpdated(NetDataReader Reader)
         {
-            DataStr.ServerConfig CFG = Reader.GetConfig();
-            DataStr.GameRules Rules = Reader.GetRules();
+            var (CFG, Rules) = Reader.GetSession();
 
             ApplyConfig(CFG);
             ApplyRules(Rules);
@@ -133,6 +131,7 @@ namespace FrostBound
                 } else
                 {
                     Player.SetVisibile(false);
+                    StoveDoors.SetRemote(PlayerID, "");
                 }
 
                 if(Present != PreviousState)
@@ -171,6 +170,7 @@ namespace FrostBound
             if (Player)
             {
                 Player.SetAcation(Action);
+                StoveDoors.SetRemote(PlayerID, Reader.AvailableBytes > 0 ? Reader.GetString(64) : "");
             }
         }
         public static void ClientFire(NetDataReader Reader)

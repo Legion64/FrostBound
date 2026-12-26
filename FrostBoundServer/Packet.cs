@@ -238,7 +238,8 @@ namespace FrostBoundServer
             Writer.Put(CFG.m_SceneToSpawn);
             Writer.Put(CFG.m_GameMode);
             Writer.Put(CFG.m_CheatsAllowed);
-            Writer.Put(CFG.m_ServerName);
+            // Legacy clients build their character key from this field.
+            Writer.Put(string.IsNullOrEmpty(CFG.m_WorldName) ? CFG.m_ServerName : CFG.m_WorldName);
         }
 
         public static DataStr.ServerConfig GetConfig(this NetDataReader Reader)
@@ -252,9 +253,26 @@ namespace FrostBoundServer
             CFG.m_SceneToSpawn = Reader.GetString();
             CFG.m_GameMode = Reader.GetString();
             CFG.m_CheatsAllowed = Reader.GetBool();
-            CFG.m_ServerName = Reader.GetString();
+            CFG.m_WorldName = CFG.m_ServerName = Reader.GetString();
 
             return CFG;
+        }
+
+        public static void PutSession(this NetDataWriter writer, ServerConfig config, GameRules rules)
+        {
+            writer.Put(config);
+            writer.Put(rules);
+            // Optional tail keeps the existing config and rules layout intact.
+            writer.Put(config.m_ServerName);
+        }
+
+        public static (ServerConfig Config, GameRules Rules) GetSession(this NetDataReader reader)
+        {
+            var config = reader.GetConfig();
+            var rules = reader.GetRules();
+            if (reader.AvailableBytes > 0 && reader.TryGetString(out string name))
+                config.m_ServerName = name;
+            return (config, rules);
         }
 
         public static void Put(this NetDataWriter Writer, DataStr.GameRules Rules)

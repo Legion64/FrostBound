@@ -680,7 +680,9 @@ namespace FrostBoundClient
 
         public static void OnEveryoneSleepingChanged()
         {
-            if (!s_LastEveryoneIsSleeping)
+            // Shared time also ends when a player finishes work. FinishFade()
+            // freezes the current alpha, interrupting the work panel's fade-in.
+            if (!s_LastEveryoneIsSleeping && GameManager.m_Rest && GameManager.m_Rest.m_TimeAccelerated)
             {
                 CameraFade.FinishFade();
             }

@@ -49,7 +49,7 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
 
     readonly ulong invitedLobby;
 
-    internal SteamRoom(ulong invitedLobby = 0)
+    internal SteamRoom(ulong invitedLobby = 0, bool listenOnly = false)
     {
         this.invitedLobby = invitedLobby;
         if (!bound)
@@ -70,7 +70,7 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         if (user == 0 || gameUtils == 0 || sockets == 0 || network == 0 ||
             GetAppID(gameUtils) != 305620 || BLoggedOn(user) == 0 || (me = GetSteamID(user)) == 0)
             throw new ArgumentException("Sign in to Steam and launch The Long Dark.");
-        InitRelayNetworkAccess(network);
+        if (!listenOnly) InitRelayNetworkAccess(network);
 
         // Steamworks.NET consumes every completed call on the game's pipe,
         // including calls it did not issue. Keep lobby calls and results together
@@ -90,6 +90,23 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
     }
 
     public void Cancel() => cancelled = true;
+
+    // Steam URL joins can carry the same command outside the process arguments.
+    internal static ulong LaunchInvite()
+    {
+        try
+        {
+            nint apps = Launch.Apps();
+            if (apps == 0) return 0;
+            const int size = 4096;
+            byte* buffer = stackalloc byte[size];
+            int count = Launch.GetCommandLine(apps, buffer, size);
+            if (count <= 0 || count >= size) return 0;
+            string command = Marshal.PtrToStringUTF8((nint)buffer, count)!.TrimEnd('\0');
+            return SteamInvite.Parse(command.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        }
+        catch (EntryPointNotFoundException) { return 0; }
+    }
 
     void WaitForRelay()
     {
@@ -273,16 +290,27 @@ internal sealed unsafe class SteamRoom : IRoomNetwork
         return false;
     }
 
+    // Only pump our own pipe. Game callbacks can bypass the managed Harmony
+    // hook on IL2CPP, and must still be delivered to the game on its pipe.
+    internal void PollInvites()
+    {
+        byte* message = stackalloc byte[24];
+        RunFrame(pipe);
+        for (int i = 0; i < 256 && NextCallback(pipe,message) != 0; ++i)
+        {
+            try { SteamInvite.Accepted.Observe((nint)message); }
+            finally { FreeCallback(pipe); }
+        }
+        ReleaseCurrentThreadMemory();
+    }
+
     public void Maintain()
     {
         long now = Environment.TickCount64;
         if (now < refresh) return;
         refresh = now + 1000;
         // Drain only unsolicited events on our pipe, after Wait has finished.
-        byte* message = stackalloc byte[24];
-        RunFrame(pipe);
-        for (int i = 0; i < 256 && NextCallback(pipe,message) != 0; ++i) FreeCallback(pipe);
-        ReleaseCurrentThreadMemory();
+        PollInvites();
         if (BLoggedOn(user) == 0 || GetLobbyOwner(mm, lobby) != owner)
             throw new IOException("Steam lobby disconnected. Reopen the room.");
         if (listener != 0) PublishPingLocation();

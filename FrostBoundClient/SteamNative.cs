@@ -43,7 +43,15 @@ internal static unsafe class SteamNative
     [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamNetworkingUtils_GetRelayNetworkStatus", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int GetRelayNetworkStatus(nint p, nint status);
 
-    // Keep optional ping exports outside the required SteamNative export check.
+    // Optional exports stay outside the required SteamNative export check.
+    internal static class Launch
+    {
+        [DllImport("steam_api64", EntryPoint = "SteamAPI_SteamApps_v008", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern nint Apps();
+        [DllImport("steam_api64", EntryPoint = "SteamAPI_ISteamApps_GetLaunchCommandLine", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int GetCommandLine(nint apps, byte* buffer, int size);
+    }
+
     internal static class Ping
     {
         [StructLayout(LayoutKind.Sequential, Size = 512)]

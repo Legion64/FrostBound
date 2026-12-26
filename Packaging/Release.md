@@ -1,41 +1,60 @@
-## Mod · 0.1.2-alpha.1 → 0.2.0-alpha.1
+## Mod · 0.2.0-alpha.1 → 0.3.0-alpha.1
 
-### Breaking Changes
-
-- Multiplayer packets have changed. Hosts and guests must all update to 0.2.0-alpha.1 before playing together.
+Use the same build on every PC. Back up your saves before playing.
 
 ### Features
 
-- Invite friends from the Steam friends list. Accepting an invite opens the correct lobby, including when launching the game. Passwords still apply.
-- FrostBound follows the game language for menus, server browsing, player lists, chat commands, settings and in-game notices in English, Turkish, German, Russian and French. Other languages fall back to English.
-- Browse Steam servers on a snowy Join screen with access filters, player counts, estimated Steam Relay ping to each host and room codes, or enter a code directly.
-
-### Improvements
-
-- Go straight to survival difficulty selection when hosting a new game.
-- Scroll through servers in one list with the count at the bottom right. Only visible rows update their ping estimates. Mouse and keyboard selection share a white highlight.
+- Name a world once and choose a new server name each time you host it. Existing saves and characters stay tied to the world.
 
 ### Fixes
 
-- Sandbox now starts in PvE and honors the PvP setting. Only the room owner can toggle friendly fire during play.
-- Restored light snow and selection highlights, blended the treeline into the server panel and made the empty browser more compact.
-- Fixed a crash when the server browser started drawing snow after a lobby search.
-- Save and close the server and Steam lobby when the host disconnects to the main menu.
+- Keep the camera still while browsing servers with a mouse or gamepad.
+- Skip the repeated sandbox naming prompt for joining players.
+- Show other players' lit matches, flares, torches, lanterns and flashlights, including special variants and both flashlight beams. Restore the light and aim when entering a region.
+- Light up the front glass of other players' flashlights on both low and high beam.
+- Hang other players' lanterns upright from the raised handle and soften the light on nearby snow.
+- Align weapons, tools, flashlights and small items with other players' hands. Keep bows between both hands and carry rabbits by a hind foot.
+- Raise the arm and animate the grip when another player holds an item. Keep the flashlight pointed in their viewing direction.
+- Keep other players' skin inside jackets, long sleeves and gloves when they bend their arms or draw a bow.
+- Keep baseball caps and rabbitskin hats in place when other players raise their arms.
+- Lower the empty bow to the left hip and relax the other hand between shots.
+- Keep flare and torch flames at the burning tip when looking up or down. Show other players striking a match and shielding its flame with their other hand.
+- Keep smoke and sparks at another player's raised flare or torch instead of spawning them beside their legs.
+- Remove the orange glow from other players' unlit and extinguished torches.
+- Leave the stove door slightly open while another player uses it and close it fully when they leave, even if the opening animation is still playing.
+- Charge fatigue for the time spent breaking down items without compounding the cost every frame.
+- Restore normal screen brightness after tearing down curtains or finishing other work during accelerated time.
+- Clear the dimmed screen after breaking down an object while another player stays idle.
+- Let players use unoccupied tables and other furniture, including in separate instances of the same building.
+- Return to the correct outdoor region and entrance after teleporting to a player inside a building, including instanced cabins.
+- Keep the game paused during scene loading while the player and camera are being replaced.
+- Pick up Steam invites with the game running and wait for startup screens to finish before joining. During play, accepted invites wait until you return to the main menu.
+- Close FrostBound's Steam connections before the game shuts down Steam to prevent crashes on exit. Avoid a missing mission error when returning to the main menu from multiplayer Survival.
 
-### Removed
+### Improvements
 
-- Removed squads, squad radio, competitive modes, scoreboards, poker, the map editor, talking fish attacks and gift rewards. Proximity voice, spectator controls and flare gun cases remain available.
-- Restricted development commands for spawning items and exporting game data to debug builds.
+- Show other players nocking arrows, drawing the bow, aiming, relaxing the string and releasing a shot.
+- Show the room code and Steam Relay status only when you press Insert.
 
 ### Maintenance
 
-- Added offline tests for Steam invite callbacks, lobby selection, expired invites and password-protected joins.
-- Windows CI now measures how often integration, localization, relay, packaging and repository tests catch deliberate faults.
+- Windows CI can now finish release builds while mutation tests run separately.
+- Check for regressions in match ignition, bow release, cabin exits and the glow of extinguished torches.
+- Use a consistent jacket for the automated avatar check so random starting clothes cannot cause a false failure.
+- Add a silent local two-player visual check for held lights, saving and shutdown. Windows CI builds the check and tests the image rules offline.
+- Add a local preview room with a playable window and a second game that repeats match strikes or holds equipment on command. Switch between night and day to compare lighting. Both games use temporary saves.
+- Capture either player's camera in a live preview room and give the playable character a charged flashlight to compare both views.
+- Preview weapons, tools, small items and rabbits on the second player in the local test room.
+- Let the preview actor equip a bow and shoot real arrows across the test area.
+- Add a project skill that turns session changes into two-player visual checks and reviews both clients' screenshots. One-off scenarios run separately from the shared suite.
 
-## Launcher · 0.1.2-alpha.1 → 0.2.0-alpha.1
+## Launcher · 0.2.0-alpha.1 → 0.3.0-alpha.1
 
 ### Maintenance
 
-- Bundle the updated mod in both the installed and portable launchers.
+- Bundle FrostBound 0.3.0-alpha.1 in both the installed and portable launchers.
+- Windows CI can now upload tested launcher and setup packages while mutation tests run separately.
 
-- Windows CI checks that launcher tests catch deliberate faults in package selection, relay status, updates and removal.
+## Testing scope
+
+Two game clients ran locally over loopback. Steam invites and Relay routing between separate accounts have not been tested live for this alpha.

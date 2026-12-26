@@ -18,7 +18,10 @@
     <Compile Include="../FrostBoundClient/RunCycle.cs" Link="RunCycle.cs" />
     <Compile Include="../FrostBoundClient/ExitSave.cs" Link="ExitSave.cs" />
     <Compile Include="../FrostBoundClient/WorkTiming.cs" Link="WorkTiming.cs" />
+    <Compile Include="../FrostBoundClient/BreakdownIdentity.cs" Link="BreakdownIdentity.cs" />
     <Compile Include="../FrostBoundClient/HeldGear.cs" Link="HeldGear.cs" />
+    <Compile Include="../FrostBoundClient/MatchMotion.cs" Link="MatchMotion.cs" />
+    <Compile Include="../FrostBoundClient/BowMotion.cs" Link="BowMotion.cs" />
     <Compile Include="../FrostBoundClient/RosterState.cs" Link="RosterState.cs" />
   </ItemGroup>
 </Project>

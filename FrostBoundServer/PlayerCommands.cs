@@ -85,6 +85,11 @@ internal static class PlayerCommands
         w.Put(me.m_Scene);
         w.Put(target.m_Scene);
         w.Put(target.m_Position);
+        if (change && target.OutdoorReturn is { } exit)
+        {
+            w.Put(exit.Scene);
+            w.Put(exit.Position);
+        }
         peer.Send(w, DeliveryMethod.ReliableOrdered);
         return true;
     }

@@ -25,6 +25,8 @@ namespace FrostBoundServer
         public class ServerConfig
         {
             public string m_ServerName = "Nameless";
+            public string m_WorldName = "";
+            public string CharacterLabel(int seed) => $"{m_WorldName}_{seed}";
             public int m_MaxPlayers = 32;
             public int m_Seed = 0;
             public int m_Port = 37855;
@@ -468,6 +470,7 @@ namespace FrostBoundServer
             public DateTime m_LastRespawn;
 
             internal PlayerCommands.Trip? PendingTrip;
+            internal (string Scene, Vector3 Position)? OutdoorReturn;
             public GamePlayState m_GamePlayState = GamePlayState.Unassigned;
 
             public bool m_IsWorking = false;
@@ -488,6 +491,7 @@ namespace FrostBoundServer
             public void SetGameplayState(GamePlayState State, Server ServerInstance)
             {
                 m_GamePlayState = State;
+                m_VisualData.m_StoveGuid = "";
                 Logger.Log($"[DataStr.PlayerData] Client {m_PlayerName} new gamepaly state {m_GamePlayState}");
                 m_InteractionGUID = "";
                 ServerInstance.m_PlayersData.SetPlayerCarSeatGUID(this, "");
@@ -508,6 +512,8 @@ namespace FrostBoundServer
                                     break;
                                 case GamePlayState.Alive:
                                     ServerSend.SendPlayerSceneNotification(OtherPlayer, true, m_PlayerID);
+                                    // Equipping during loading may precede the Alive notification.
+                                    ServerSend.SendHeldState(OtherPlayer, this);
                                     ServerSend.SendClothing(OtherPlayer, m_VisualData.m_ClothingData, m_PlayerID);
                                     ServerSend.SendPlayerAction(OtherPlayer, 0, m_PlayerID);
                                     ServerSend.SendPlayerCrouch(OtherPlayer, false, m_PlayerID);
@@ -706,6 +712,7 @@ namespace FrostBoundServer
             public string m_GearInHands = "";
             public int m_GearVariant = 0;
             public int m_LastAction = 0;
+            public string m_StoveGuid = "";
             public List<InjectedItem> m_InjectedItems = new List<InjectedItem>();
             public DataStr.ClothingData m_ClothingData = new DataStr.ClothingData();
 

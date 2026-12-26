@@ -34,16 +34,14 @@
 ## Installation
 
 > [!IMPORTANT]
-> **Early alpha · 0.2.0-alpha.1** — Back up your saves before playing and use the same build on every PC.
+> **Early alpha · 0.3.0-alpha.1** — Back up your saves before playing and use the same build on every PC.
 
 For **The Long Dark 2.61** on **Steam for Windows x64**, choose **one** download. Both include the complete mod and require .NET Framework 4.8 or later.
 
-- [**FrostBound-Setup.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.2.0-alpha.1/FrostBound-Setup.exe) installs the launcher and adds a Start menu shortcut.
-- [**FrostBound-Launcher.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.2.0-alpha.1/FrostBound-Launcher.exe) runs directly. Portable updates save a new EXE.
+- [**FrostBound-Setup.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.3.0-alpha.1/FrostBound-Setup.exe) installs the launcher and adds a Start menu shortcut.
+- [**FrostBound-Launcher.exe**](https://github.com/Legion64/FrostBound/releases/download/frostbound-v0.3.0-alpha.1/FrostBound-Launcher.exe) runs directly. Portable updates save a new EXE.
 
 Close the game, open the launcher, select `tld.exe` if prompted and choose **Install**. Start the game with Steam running and open **Survival → FrostBound**. Installation and repair work offline. Both downloads are unsigned.
-
-If you downloaded the earlier split release, download one of these files again. The version number stayed the same.
 
 <details>
 <summary>Upgrading from SkyCoop or an older build?</summary>
@@ -57,7 +55,7 @@ If you’re coming from a version older than 1.0.7, save outdoors before upgradi
 | Hosting | Joining |
 | --- | --- |
 | Choose **Host** and select **Public** or **Password protected**. | Choose **Join** and browse the list or enter a room code. |
-| Create or load a world, then share the room code with friends. | Enter the password if prompted. A room code won’t bypass it. |
+| Create or load a world, then press **Insert** to see the room code to share with friends. | Enter the password if prompted. A room code won’t bypass it. |
 
 Once the lobby is online, open the Steam overlay (Shift+Tab), right-click a friend and choose **Invite to Game**. Accept from the Survival main menu or launch the game from the invite and enter Survival. Protected rooms still require a password. Leave any active session before accepting.
 

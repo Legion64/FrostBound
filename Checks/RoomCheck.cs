@@ -15,6 +15,7 @@ static class RoomCheck
         check(SteamInvite.Connect(0, 1) == "" && SteamInvite.Connect(lobby, RoomTransport.Capacity) == "",
             "clear join information outside a joinable room");
         check(SteamInvite.Parse($"tld.exe -flag {command}".Split(' ')) == lobby, "launch from invite");
+        check(SteamInvite.Parse(new[] { "tld.exe", command }) == lobby, "launcher passed a quoted invite");
         foreach (string invalid in new[] { "+connect_lobby", "+connect_lobby 0", "+connect_lobby 76561198000000001",
                      "+connect_lobby -1", "+connect_lobby 18446744073709551616", $"+connect {lobby}" })
             check(SteamInvite.Parse(invalid.Split(' ')) == 0, "reject " + invalid);
@@ -30,6 +31,35 @@ static class RoomCheck
             check(SteamInvite.Read(337, data, 264) == lobby, "accepted Steam rich presence invite");
             check(SteamInvite.Read(503, data, 16) == 0 && SteamInvite.Read(333, data, 8) == 0 &&
                 SteamInvite.Read(337, data, 16) == 0, "ignore unsolicited or incomplete callbacks");
+
+            var inbox = new SteamInvite.Inbox();
+            inbox.Accept(SteamInvite.Parse(command.Split(' ')));
+            check(inbox.Take(false, false) == 0 && inbox.Pending == lobby, "keep launch invite through disclaimer");
+            check(inbox.Take(true, true) == 0 && inbox.Pending == lobby, "profile or modal blocks join");
+            check(inbox.Take(true, false) == lobby && inbox.Take(true, false) == 0, "one join after startup");
+
+            var message = Marshal.AllocHGlobal(24);
+            try
+            {
+                Marshal.WriteInt32(message, 4, 337);
+                Marshal.WriteIntPtr(message, 8, data);
+                Marshal.WriteInt32(message, 16, 264);
+                inbox.Observe(message);
+                inbox.Observe(message);
+                check(inbox.Take(false, true) == 0 && inbox.Pending == lobby, "never interrupt an active game");
+                check(inbox.Take(true, false) == lobby && inbox.Pending == 0, "one join on return to menu");
+                inbox.Accept(lobby);
+                Marshal.WriteInt32(message, 4, 333);
+                Marshal.WriteInt32(message, 16, 16);
+                Marshal.WriteInt64(data, (long)lobby + 1);
+                inbox.Observe(message);
+                inbox.Discard(lobby);
+                check(inbox.Take(true, false) == lobby + 1, "ignore stale duplicate without losing newer invite");
+                Marshal.WriteInt32(message, 4, 1014);
+                inbox.Observe(message);
+                check(inbox.LaunchChanged() && !inbox.LaunchChanged(), "read updated Steam launch arguments once");
+            }
+            finally { Marshal.FreeHGlobal(message); }
         }
         finally { pin.Free(); }
     }

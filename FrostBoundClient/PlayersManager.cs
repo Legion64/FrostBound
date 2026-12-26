@@ -43,6 +43,7 @@ namespace FrostBound
             public bool m_LastSentCrouch = false;
             public bool m_LastSentInVehicle = false;
             public Comps.NetworkPlayer.Actions m_LastSentAction = Comps.NetworkPlayer.Actions.None;
+            public string LastStoveGuid = "";
             public DataStr.ClothingData m_ClothingData = new DataStr.ClothingData();
 
             public int m_BloodLosses = 0;
@@ -119,6 +120,7 @@ namespace FrostBound
 
         public static void DestoryPlayers()
         {
+            StoveDoors.Reset();
             for (int i = s_Players.Count-1; i >= 0; i--)
             {
                 Comps.NetworkPlayer NetPlayer = s_Players[i];
@@ -351,7 +353,53 @@ namespace FrostBound
                         {
                             GearItem Gi = PM.m_ItemInHands;
                             string HoldingGear = Gi ? Gi.name : "";
-                            if (PM.IsHoldingWildlifeItem())
+                            bool burning = false, highBeam = false;
+                            BowPose pose = BowPose.Empty;
+                            bool hardened = false;
+                            if (Gi && Gi.m_BowItem)
+                            {
+                                HoldingGear = "GEAR_Bow";
+                                var bow = Gi.m_BowItem;
+                                hardened = bow.m_GearArrow && HeldGear.CleanName(bow.m_GearArrow.name) == "GEAR_ArrowHardened";
+                                // Ready can persist after firing the last arrow.
+                                pose = !bow.m_GearArrow ? BowPose.Empty : bow.m_BowState switch
+                                {
+                                    BowState.ReadyToAim => BowPose.Drawing,
+                                    BowState.Aim => BowPose.Aiming,
+                                    BowState.Ready or BowState.AimToReady when bow.IsArrowNocked() => BowPose.Nocked,
+                                    _ => BowPose.Empty
+                                };
+                            }
+                            else if (Gi && Gi.m_FlashlightItem)
+                            {
+                                var state = Gi.m_FlashlightItem.m_State;
+                                highBeam = state == FlashlightItem.State.High;
+                                burning = highBeam || state == FlashlightItem.State.Low;
+                                HoldingGear = HeldGear.CleanName(HoldingGear) == "GEAR_Flashlight_LongLasting"
+                                    ? "GEAR_Flashlight_LongLasting" : "GEAR_Flashlight";
+                            }
+                            else if (Gi && Gi.m_KeroseneLampItem)
+                            {
+                                burning = Gi.IsLitLamp();
+                                HoldingGear = HeldGear.CleanName(HoldingGear) == "GEAR_KeroseneLamp_Spelunkers"
+                                    ? "GEAR_KeroseneLamp_Spelunkers" : "GEAR_KeroseneLampB";
+                            }
+                            else if (Gi && Gi.m_TorchItem)
+                            {
+                                HoldingGear = "GEAR_Torch";
+                                burning = Gi.IsLitTorch();
+                            }
+                            else if (Gi && Gi.m_FlareItem)
+                            {
+                                HoldingGear = Gi.m_FlareItem.m_Type == FlareType.Blue ? "GEAR_BlueFlare" : "GEAR_FlareA";
+                                burning = Gi.IsLitFlare();
+                            }
+                            else if (Gi && Gi.m_MatchesItem)
+                            {
+                                HoldingGear = Gi.m_MatchesItem.m_MatchesType == MatchesType.WoodMatches ? "GEAR_WoodMatches" : "GEAR_PackMatches";
+                                burning = Gi.m_MatchesItem.IsBurning() || Gi.IsLitMatch();
+                            }
+                            else if (Gi && PM.IsHoldingWildlifeItem())
                             {
                                 WildlifeItem Wi = Gi.m_WildlifeItem;
                                 if (Wi)
@@ -362,10 +410,9 @@ namespace FrostBound
                                     }
                                 }
                             }
-                            bool burning = Gi && Gi.m_FlareItem && Gi.m_FlareItem.m_State == FlareState.Burning;
-                            if (HeldGear.Update(ref m_LocalPlayerData.LastHeld, HoldingGear, burning))
+                            if (HeldGear.Update(ref m_LocalPlayerData.LastHeld, HoldingGear, burning, highBeam, pose, hardened))
                             {
-                                ClientSend.SendHoldingGear(HoldingGear, m_LocalPlayerData.LastHeld.Variant);
+                                ClientSend.SendHoldingGear(m_LocalPlayerData.LastHeld.Name, m_LocalPlayerData.LastHeld.Variant);
                             }
                             if (m_LocalPlayerData.m_LastSentCrouch != PM.PlayerIsCrouched())
                             {
@@ -378,10 +425,12 @@ namespace FrostBound
                                 ClientSend.SendInVehicle(m_LocalPlayerData.m_LastSentInVehicle);
                             }
                             Comps.NetworkPlayer.Actions Action = GetCurrentAction();
-                            if(m_LocalPlayerData.m_LastSentAction != Action)
+                            string stoveGuid = StoveDoors.LocalGuid;
+                            if(m_LocalPlayerData.m_LastSentAction != Action || m_LocalPlayerData.LastStoveGuid != stoveGuid)
                             {
                                 m_LocalPlayerData.m_LastSentAction = Action;
-                                ClientSend.SendAction((int)Action);
+                                m_LocalPlayerData.LastStoveGuid = stoveGuid;
+                                ClientSend.SendAction((int)Action, stoveGuid);
                             }
 
                             if(m_LocalPlayerData.m_BloodLosses != GameManager.GetBloodLossComponent().m_CausesLocIDs.Count)
@@ -1028,14 +1077,10 @@ namespace FrostBound
                             }
                         }
                     }
-                    if(s_LastTryInteractionComponent is BreakDown)
+                    if (s_LastTryInteractionComponent is BreakDown breakdown && breakdown)
                     {
-                        BreakDown BreakDown = s_LastTryInteractionComponent as BreakDown;
-                        if (BreakDown)
-                        {
-                            BreakDownHook.DoBreak(BreakDown);
-                            return;
-                        }
+                        BreakDownHook.DoBreak(breakdown);
+                        return;
                     }
                 }
                 else
@@ -1400,12 +1445,7 @@ namespace FrostBound
 
         public static bool TryInteract(BreakDown Breakdown)
         {
-            string GUID = "";
-            ObjectGuid ObjGUID = Breakdown.GetComponent<ObjectGuid>();
-            if (ObjGUID)
-            {
-                GUID = ObjGUID.GetPDID();
-            }
+            string GUID = BreakDownHook.GetId(Breakdown);
             s_LastTryInteractionComponent = Breakdown;
             FrostBound.Logger.Log($"BreakDown {GUID}");
 

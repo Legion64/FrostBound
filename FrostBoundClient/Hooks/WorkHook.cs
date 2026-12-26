@@ -117,8 +117,10 @@ internal static class WorkHook
             hunger.AddReserveCalories(-hours * hunger.GetCurrentCalorieBurnPerHour());
         if (rules.m_Thirst && thirst)
             thirst.AddThirst(hours * thirst.m_ThirstIncreasePerDay / 24f);
+        // The HUD total is derived from the previous frame's fatigue delta, which
+        // includes our own charge. Only the activity rate is safe to integrate.
         if (rules.m_Fatigue && fatigue)
-            fatigue.AddFatigue(hours * fatigue.GetCurrentTotalFatigueBurnPerHour());
+            fatigue.AddFatigue(hours * fatigue.m_CurrentFatigueBurnPerHour);
     }
 
     [HarmonyPatch(typeof(Panel_BreakDown), "Update")]
@@ -137,6 +139,11 @@ internal static class WorkHook
         static void Postfix(Panel_BreakDown __instance, WorkTiming __state)
         {
             if (__state.Duration > 0) Charge(__state, __instance.m_TimeSpentBreakingDown);
+            // Solo breakdown can leave the panel's half-black overlay in place
+            // when the shared clock never accelerated. Respect other fades.
+            if (__state.Duration > 0 && !__instance.IsBreakingDown() && !Minimalizer.s_LoadingFlag &&
+                !CameraFade.IsFading && Mathf.Approximately(CameraFade.CurrentAlpha, .5f))
+                CameraFade.FadeTo(0f, .5f);
             if (__state.NeedsRestore(__instance.m_SecondsToBreakDown))
             {
                 __instance.m_TimeSpentBreakingDown = __state.NativeElapsed(__instance.m_TimeSpentBreakingDown);

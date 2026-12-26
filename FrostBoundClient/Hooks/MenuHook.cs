@@ -17,8 +17,6 @@ namespace FrostBound
         public static bool s_FrostBoundSettingsForced = false;
         public static int s_LastMultiplayerWorldSeed = 0;
         public static GameModeConfig s_LastMultiplayerGameMode = null;
-        public static string s_ExperienceModeToHost = "Stalker";
-        public static string s_ServerNameToHost = "Nameless";
         public static SavingFlag s_SavingFlag = SavingFlag.None;
 
         public enum SandboxMenuOverride
@@ -133,28 +131,57 @@ namespace FrostBound
             GameAudioManager.PlayGUIButtonClick();
         }
 
-        public static void OnHostPressed()
-        {
-            if(ModMain.Server == null || !ModMain.Server.m_IsReady)
-            {
-                DataStr.ServerConfigJSON CFG = new DataStr.ServerConfigJSON();
-                CFG.Cheats = false;
-                CFG.Seed = s_LastMultiplayerWorldSeed;
-                CFG.ExperienceMode = s_ExperienceModeToHost;
-                CFG.ServerName = s_ServerNameToHost;
+        private static Action? afterNamePrompt;
 
-                var password = hostPassword;
-                hostPassword = "";
-                if (!RoomMenu.Host(CFG.Load(), password)) return;
-                SetMenuOverrideMode(SandboxMenuOverride.Multiplayer);
-                //OpenSandbox();
-            }
+        internal static void ContinueHosting()
+        {
+            if (afterNamePrompt == null || InterfaceManager.IsPanelEnabled<Panel_Confirmation>()) return;
+            var next = afterNamePrompt;
+            afterNamePrompt = null;
+            if (s_CurrenetMenuOverride == SandboxMenuOverride.Multiplayer_Host &&
+                ModMain.Server?.m_IsReady != true && ModMain.Client?.m_IsReady != true)
+                next();
         }
 
-        public static void OnServerNameConfirmed()
+        private static void AskName(string title, string suggestion, Action<string> accept)
         {
-            s_ServerNameToHost = InterfaceManager.GetPanel<Panel_Confirmation>().m_CurrentGroup.m_InputField.GetText();
-            OnHostPressed();
+            InterfaceManager.GetPanel<Panel_Confirmation>().AddConfirmation(
+                Panel_Confirmation.ConfirmationType.Rename, ModText.Get(title), suggestion,
+                Panel_Confirmation.ButtonLayout.Button_2, "GAMEPLAY_Confirm", "GAMEPLAY_Cancel",
+                Panel_Confirmation.Background.Transperent, new Action(() =>
+                {
+                    var input = InterfaceManager.GetPanel<Panel_Confirmation>().m_CurrentGroup.m_InputField;
+                    string name = RoomTransport.Title(input.GetText());
+                    // Both steps reuse the same native Rename dialog. Let it close
+                    // before presenting another prompt or starting a Steam lobby.
+                    afterNamePrompt = name.Length == 0
+                        ? () => AskName(title, suggestion, accept)
+                        : () => accept(name);
+                }), null);
+        }
+
+        private static string SuggestedName()
+        {
+            var names = PlayersDataManager.GetServerNames();
+            return names[UnityEngine.Random.Range(0, names.Count)];
+        }
+
+        private static void AskServerName(string worldName, string experience, int seed = 0,
+            string previousName = "", Panel_ChooseSandbox? picker = null)
+        {
+            string suggestion = RoomTransport.Title(previousName);
+            AskName("GAMEPLAY_NameForServer", suggestion.Length > 0 ? suggestion : SuggestedName(), serverName =>
+            {
+                if (picker != null) picker.Enable(false);
+                var config = new DataStr.ServerConfigJSON
+                {
+                    Seed = seed, ExperienceMode = experience, ServerName = serverName, Cheats = false
+                }.Load();
+                config.m_WorldName = worldName;
+                if (!RoomMenu.Host(config, hostPassword)) return;
+                hostPassword = "";
+                SetMenuOverrideMode(SandboxMenuOverride.Multiplayer);
+            });
         }
 
         private static bool TryShutdownServer()
@@ -288,7 +315,15 @@ namespace FrostBound
             }
             Logger.Log("[Exit] Returning to menu");
             InterfaceManager.GetPanel<Panel_PauseMenu>().DoQuitGame();
-            if (gameplay) SetMenuOverrideMode(SandboxMenuOverride.Original);
+            if (gameplay)
+            {
+                // Survival has no story mission to resume. The game's pause menu
+                // can enqueue this placeholder and then dereference a missing mission.
+                if (!GameManager.IsStoryMode() && InterfaceManager.TryGetPanel<Panel_Loading>(out var loading) &&
+                    loading.m_LoadingMainMenu && loading.m_CommandToRunAfterLoad == "mission_jump null false")
+                    loading.m_CommandToRunAfterLoad = "";
+                SetMenuOverrideMode(SandboxMenuOverride.Original);
+            }
         }
 
         public static void OnDisconnectPressed()
@@ -619,41 +654,52 @@ namespace FrostBound
             }
         }
 
+        // The browser is drawn by OnGUI with the native Sandbox panel closed.
+        // It must capture input even before a multiplayer client connects.
+        private static bool CapturesInput => ServerBrowser.Visible ||
+            (ModMain.IsMultiplayer() && (CanvasUI.m_ChatIsOpen || PlayerPanel.Interactive));
+
         [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.InputManager), "ProcessInput")]
         private static class InputManager_ProcessInput
         {
-            private static bool Prefix()
-            {
-                if (!ModMain.IsMultiplayer()) { return true; }
-
-                if (CanvasUI.m_ChatIsOpen || PlayerPanel.Interactive)
-                {
-                    return false;
-                }
-                return true;
-            }
+            private static bool Prefix() => !CapturesInput;
         }
         [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.InputManager), "GetPlayerMovement")]
         private static class InputManager_GetPlayerMovement
         {
             private static void Postfix(ref Vector2 __result)
             {
-                if (CanvasUI.m_ChatIsOpen || PlayerPanel.Interactive)
+                if (CapturesInput)
                 {
                     __result = Vector2.zero;
                 }
             }
         }
         [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.InputManager), "GetCameraMovementMouse")]
-        private static class InputManager_GetCameraMovementMouset
+        private static class InputManager_GetCameraMovementMouse
         {
             private static void Postfix(ref Vector2 __result)
             {
-                if (CanvasUI.m_ChatIsOpen || PlayerPanel.Interactive)
+                if (CapturesInput)
                 {
                     __result = Vector2.zero;
                 }
             }
+        }
+
+        [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.InputManager), "GetCameraMovementGamepad")]
+        private static class InputManager_GetCameraMovementGamepad
+        {
+            private static void Postfix(ref Vector2 __result)
+            {
+                if (CapturesInput) __result = Vector2.zero;
+            }
+        }
+
+        [HarmonyLib.HarmonyPatch(typeof(vp_FPSCamera), "UpdateMouseLook")]
+        private static class BrowserCamera
+        {
+            private static bool Prefix() => !ServerBrowser.Visible;
         }
 
         [HarmonyLib.HarmonyPatch(typeof(Panel_SelectWorldMap), "OnClickBack", null)]
@@ -700,6 +746,14 @@ namespace FrostBound
             }
         }
 
+        // The native survivor callback can queue this prompt before our postfix
+        // launches the sandbox. Multiplayer saves already have a session label.
+        [HarmonyLib.HarmonyPatch(typeof(Panel_MainMenu), "ShowNameSaveSlotPopup")]
+        private static class MultiplayerSlotName
+        {
+            private static bool Prefix() => !SavingSession;
+        }
+
         [HarmonyLib.HarmonyPatch(typeof(Panel_SelectSurvivor), "OnSelectSurvivor")]
         public class Panel_SelectSurvivor_OnSelectSurvivor
         {
@@ -715,7 +769,7 @@ namespace FrostBound
 
                     Panel_MainMenu Panel = InterfaceManager.GetPanel<Panel_MainMenu>();
 
-                    if(Panel && Panel.GetNumUnlockedFeats() == 0)
+                    if (Panel && !Panel.ShouldShowFeatSelection())
                     {
                         GameManager.m_Instance.LaunchSandbox();
                         GameManager.m_SceneTransitionData.m_GameRandomSeed = s_LastMultiplayerWorldSeed;
@@ -794,15 +848,11 @@ namespace FrostBound
                 }
                 else
                 {
-                    s_ExperienceModeToHost = selectedMenuItem.m_SandboxConfig.name;
-                    s_LastMultiplayerWorldSeed = 0;
+                    string experience = selectedMenuItem.m_SandboxConfig.name;
                     __instance.Enable(false);
                     InterfaceManager.TrySetPanelEnabled<Panel_Sandbox>(true);
 
-                    List<string> RandomNames = PlayersDataManager.GetServerNames();
-                    string SelectedName = RandomNames[UnityEngine.Random.Range(0, RandomNames.Count)];
-
-                    InterfaceManager.GetPanel<Panel_Confirmation>().AddConfirmation(Panel_Confirmation.ConfirmationType.Rename, Localization.Get("GAMEPLAY_NameForServer"), SelectedName, Panel_Confirmation.ButtonLayout.Button_2, "GAMEPLAY_Confirm", "GAMEPLAY_Cancel", Panel_Confirmation.Background.Transperent, new Action(OnServerNameConfirmed), null);
+                    AskName("World save name", SuggestedName(), world => AskServerName(world, experience));
 
                     return false;
                 }
@@ -861,11 +911,7 @@ namespace FrostBound
 
                     for (int i = 0; i < ServerSaves.Count; i++)
                     {
-                        string SaveName = ServerSaves[i].Save.ServerName;
-                        if (string.IsNullOrEmpty(SaveName))
-                        {
-                            SaveName = ServerSaves[i].Seed.ToString();
-                        }
+                        string SaveName = ServerSaves[i].Save.GetWorldName(ServerSaves[i].Seed);
 
                         __instance.m_BasicMenu.AddItem(ServerSaves[i].Seed.ToString(), i, i, SaveName, Localization.Get("GAMEPLAY_DescriptionLoadSurvival"), null, new Action(__instance.OnSlotClicked), Color.clear, Color.clear);
                     }
@@ -889,9 +935,8 @@ namespace FrostBound
                     string selected = __instance.m_BasicMenu.GetSelectedItemId();
                     var world = ServerSaves.FirstOrDefault(x => x.Seed.ToString() == selected);
                     if (world == null) return false;
-                    __instance.Enable(false);
-                    s_LastMultiplayerWorldSeed = world.Seed;
-                    OnHostPressed();
+                    AskServerName(world.Save.GetWorldName(world.Seed), world.Save.ExperienceMode,
+                        world.Seed, world.Save.ServerName, __instance);
 
                     return false;
                 }
@@ -996,7 +1041,7 @@ namespace FrostBound
         public static int FindSaveForSeed(int Seed)
         {
             FrostBound.Logger.Log($"Looking for save with seed {Seed}");
-            SessionLabel = $"{ModMain.Client.m_Config.m_ServerName}_{Seed}";
+            SessionLabel = ModMain.Client.m_Config.CharacterLabel(Seed);
             SaveGameSlotHelper.RefreshSaveSlots(SaveSlotType.SANDBOX, true);
             int numSaveSlots = SaveGameSlotHelper.GetNumSaveSlots(SaveSlotType.SANDBOX);
 

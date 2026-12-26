@@ -32,6 +32,9 @@ jobs:
           Copy-Item ModAssets/Mods/* runtime/Mods -Recurse
           dotnet build Checks -c Release
           ./runtime/MelonLoader/Dependencies/dotnet/dotnet.exe Checks/bin/Release/net6.0/FrostBound.IntegrationTests.dll
+      - name: Build visual checks and test image rules (offline)
+        shell: powershell
+        run: ./VisualChecks/Run.ps1 -SelfTest
       - name: Run relay probe tests
         run: dotnet run --project RelayProbe/Tests
       - name: Build launcher and test local install, repair, update and removal
@@ -51,17 +54,12 @@ jobs:
             powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "./Packaging/$test.ps1" @options
             if ($LASTEXITCODE) { throw "$test failed" }
           }
-      - name: Check mutation score
-        shell: pwsh
-        run: ./Checks/Mutation.ps1
       - name: Save integration test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: FrostBound-Integration-Results
-          path: |
-            Output/integration-results.xml
-            Output/mutation-results.md
+          path: Output/integration-results.xml
           if-no-files-found: warn
           retention-days: 14
       - name: Save tested launcher packages

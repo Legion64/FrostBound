@@ -2,6 +2,8 @@
 
 ## Mod — Unreleased
 
+## Mod — [0.3.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.3.0-alpha.1) — 2026-12-26
+
 ### Features
 
 - Name a world once and choose a new server name each time you host it. Existing saves and characters stay tied to the world.
@@ -141,6 +143,8 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
+
+## Launcher — [0.3.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.3.0-alpha.1) — 2026-12-26
 
 ### Maintenance
 

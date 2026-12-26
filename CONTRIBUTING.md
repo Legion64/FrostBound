@@ -16,6 +16,8 @@ Build 27218006 is the initial observation. Each other build gets one review issu
 
 ## Pull requests and automated checks
 
+Agents must follow the [agent workflow](AGENTS.md#agent-workflow). Use a separate Git worktree and branch for each independent change, keep `main` read-only and hand off the open PR to the repository owner.
+
 Create a branch from the latest `main` and open a pull request. Use Conventional Commits for every non-merge commit and the PR title. The title becomes the squash commit subject. Keep the branch current. The repository owner can merge a PR after the required checks pass without a second reviewer.
 
 - Windows CI builds the mod, launcher and installers. It runs offline network, Steam, relay, upgrade, repair and uninstall checks.

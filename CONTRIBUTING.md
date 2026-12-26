@@ -4,7 +4,7 @@
 
 Write English commits following [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). Use a scope when helpful, as in `fix(launcher): preserve settings during repair`. Mark breaking changes with `!` or a `BREAKING CHANGE:` footer and explain the migration.
 
-Keep versions unchanged. Add a concise bullet to [the changelog](CHANGELOG.md) under the affected product's Unreleased section. Group related commits into one outcome. Describe what changed for players or server hosts. Record shared changes for each affected product.
+Keep versions unchanged. Changes limited to internal agent workflows need no changelog entry. For other changes, add a concise bullet to [the changelog](CHANGELOG.md) under the affected product's Unreleased section. Group related commits into one outcome. Describe what changed for players or server hosts. Record shared changes for each affected product.
 
 Use Features, Fixes, Improvements, Performance, Breaking Changes, Removed, Security and Maintenance as applicable. Include migration steps for incompatible changes.
 
@@ -15,6 +15,8 @@ On the default branch, **Watch The Long Dark updates** checks the public Steam b
 Build 27218006 is the initial observation. Each other build gets one review issue. Keep the hidden first line of the issue body when editing so closed reviews stay deduplicated. API failures fail the job. The watcher never changes player access, versions or releases.
 
 ## Pull requests and automated checks
+
+Agents must follow the [agent workflow](AGENTS.md#agent-workflow). Use a separate Git worktree and branch for each independent change, keep `main` read-only and hand off the open PR to the repository owner.
 
 Create a branch from the latest `main` and open a pull request. Use Conventional Commits for every non-merge commit and the PR title. The title becomes the squash commit subject. Keep the branch current. The repository owner can merge a PR after the required checks pass without a second reviewer.
 

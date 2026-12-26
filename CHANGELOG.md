@@ -2,10 +2,6 @@
 
 ## Mod — Unreleased
 
-### Maintenance
-
-- Require agents to work in separate Git worktrees and submit changes to `main` through pull requests.
-
 ## Mod — [0.2.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.2.0-alpha.1) — 2026-12-25
 
 ### Breaking Changes
@@ -99,10 +95,6 @@
 - All players must use the updated Steam room protocol. Older clients cannot join these lobbies.
 
 ## Launcher — Unreleased
-
-### Maintenance
-
-- Require agents to work in separate Git worktrees and submit changes to `main` through pull requests.
 
 ## Launcher — [0.2.0-alpha.1](https://github.com/Legion64/FrostBound/releases/tag/frostbound-v0.2.0-alpha.1) — 2026-12-25
 
